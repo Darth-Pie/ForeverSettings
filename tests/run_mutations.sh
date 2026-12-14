@@ -821,6 +821,13 @@ skin-inset-unthemed|test_skin|TH-1|killed
 skin-paint-forgotten|test_skin|TH-3|killed
 th-accent-value|test_skin|SK-1|killed
 th-queue-dropped|test_skin|TH-4|killed
+th-answer-unguarded|test_skin|TH-7|killed
+th-sign-up-unguarded|test_skin|TH-7|killed
+th-side-lost|test_skin|TH-9|killed
+skin-mark-stays-faded|test_skin|TH-8|killed
+skin-divider-edge|test_skin|SK-1,TH-9|killed
+tm-font-no-redraw|test_settings|TM-4|killed
+tm-font-redraws-in-test|test_settings|TM-4|killed
 th-no-refresh|test_skin|TH-3|killed
 th-unguarded|test_skin|TH-5|killed
 th-own-ignored|test_skin|TH-6|killed

@@ -33,7 +33,7 @@ local function oneOfEach(skin)
 end
 
 -- The addon's own look, and the colours no theme changes.
-local OWN = { dim = { "9dac9f" }, text = { "e8e9da" }, accent = { "ddc07a" }, textDisabled = { "6b786e" }, divider = { "5d7a66", 0.5 },
+local OWN = { dim = { "9dac9f" }, text = { "e8e9da" }, accent = { "ddc07a" }, textDisabled = { "6b786e" }, divider = { "6b786e", 0.5 },
     warning = { "ff9933" }, danger = { "e06161" }, profileOriginal = { "b4b2a9" }, profileEveryday = { "5dcaa5" },
     profileCrowded = { "ef9f27" }, profileMaximum = { "f0997b" } }
 
@@ -323,6 +323,45 @@ test("TH-5 an error in the player's UI is reported and the rest of the window is
     local made = oneOfEach(skin)
     return #ERRORS == 1 and ERRORS[1]:find("boom", 1, true) ~= nil and asked(e.host, "HandlePortraitFrame", made.window) == 1
         and asked(e.host, "HandleTrimScrollBar", made.scroll.bar) == 1, #ERRORS .. " " .. tostring(ERRORS[1])
+end)
+
+test("TH-7 when the player's UI raises over a colour, the font or signing up for changes, our own stand in and the window is painted", function()
+    local e, skin = boot("ellesmere")
+    local S = e.host.S
+    for _, name in ipairs({ "GetAccentColor", "GetPanelColor", "GetFont", "OnLooksChanged" }) do
+        S[name] = function() error("boom " .. name) end
+    end
+    local early = skin.window("ForeverSettingsTestEarly", "A window", 400, 300)
+    e.login()
+    local made = oneOfEach(skin)
+    skin.color("accent")
+    return asked(e.host, "Shell", early) == 1 and asked(e.host, "Shell", made.window) == 1 and colorIs({ skin.color("accent") }, "ddc07a")
+        and made.text._fontObject.members.roman.file ~= "eui.ttf" and #ERRORS >= 3 and #ERRORS <= 4, #ERRORS .. " " .. table.concat(ERRORS, " ")
+end)
+
+test("TH-8 the mark of the level in use shows under EllesmereUI, which fades the textures a button has when it paints it", function()
+    local shows = {}
+    for i, early in ipairs({ false, true }) do
+        local e, skin = boot("ellesmere")
+        if not early then e.login() end
+        local b = skin.button(UIParent, "High", 80, 24)
+        b:SetSelected(true)
+        if early then e.login() end
+        shows[i] = b.bg.shown and b.bar.shown and (b.bg._alpha or 1) == 1 and (b.bar._alpha or 1) == 1
+    end
+    return shows[1] and shows[2], tostring(shows[1]) .. " " .. tostring(shows[2])
+end)
+
+test("TH-9 text keeps its side through a change, and a divider can be seen on ElvUI's dark ground", function()
+    local e, skin = boot("ellesmere")
+    e.login()
+    local fs = skin.text(UIParent, "normal", "text")
+    e.host.changed()
+    local left = fs._justifyH == "LEFT"
+    local e2, skin2 = boot("elvui")
+    e2.login()
+    local r, g, b = skin2.color("divider")
+    return left and r + g + b > 1, tostring(left) .. " " .. r + g + b
 end)
 
 test("TH-6 with the addon's own look chosen, the player's UI is asked nothing", function()

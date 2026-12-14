@@ -11,7 +11,7 @@ ns.skin = skin
 -- A colour by name: one of the theme's roles and how strongly it shows, or a fixed colour whose meaning no theme changes.
 -- Hover, pressed and selected are see-through, so they work on whatever ground the player's UI has.
 local PALETTE = {
-    divider = { "edge", 0.5 }, axis = { "faint" }, grid = { "faint", 0.4 },
+    divider = { "faint", 0.5 }, axis = { "faint" }, grid = { "faint", 0.4 },
     accent = { "accent" }, accentDim = { "accent", 0.5 }, selected = { "accent", 0.18 }, pressed = { "accent", 0.3 },
     text = { "text" }, hover = { "text", 0.08 }, dim = { "dim" }, textDisabled = { "faint" },
     clear = { { 0, 0, 0 }, 0 }, warning = { { 1, 0.6, 0.2 } }, danger = { { 0.88, 0.38, 0.38 } },
@@ -44,7 +44,11 @@ function skin.paint(object, name, strength)
 end
 
 Theme.OnChange(function()
-    for object, p in pairs(painted) do repaint(object, p) end
+    for object, p in pairs(painted) do
+        repaint(object, p)
+        -- EllesmereUI fades the textures a button has when it paints it; one made before the look was decided can be among them.
+        if object.SetAlpha then object:SetAlpha(1) end
+    end
 end)
 
 local function showIf(region, on)

@@ -1631,6 +1631,13 @@ function settings.redraw()
     if frame and frame:IsShown() then draw() end
 end
 
+-- Another font gives the text another height, so the page is laid out again: at once, or after a running test (the window
+-- draws itself when one ends).
+ns.Theme.OnChange(function()
+    if ns.guide and ns.guide.running and ns.guide.running() then return end
+    settings.redraw()
+end)
+
 function settings.frame()
     return frame
 end

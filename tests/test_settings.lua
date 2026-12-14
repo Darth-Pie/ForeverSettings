@@ -2574,6 +2574,32 @@ test("TM-3 the whole window follows the player's UI while it is open: levels, ba
         and #ERRORS == 0, table.concat(ERRORS, " ")
 end)
 
+test("TM-4 a new font lays the open page out again, but not while a test runs", function()
+    local big = false
+    local function height(fs)
+        local _, breaks = tostring(fs._text or ""):gsub("\n", "\n")
+        return (big and 20 or 12) * (breaks + 1)
+    end
+    local e, s = bootWith(fullEntry(), { active = "everyday", host = "ellesmere" })
+    e.login()
+    _G.STRINGHEIGHT = height
+    s.open("about")
+    local label = fontStringWith(window(), "Match ElvUI or EllesmereUI")
+    local before = label._point[5]
+    big = true
+    local running, redraw, redraws = e.ns.guide.running, s.redraw, 0
+    s.redraw = function() redraws = redraws + 1 redraw() end
+    e.ns.guide.running = function() return true end
+    e.host.changed()
+    local during = redraws
+    e.ns.guide.running = running
+    e.host.changed()
+    local after = label._point[5]
+    _G.STRINGHEIGHT = nil
+    return during == 0 and redraws == 1 and after < before and #ERRORS == 0,
+        tostring(before) .. " " .. tostring(during) .. " " .. tostring(after) .. table.concat(ERRORS, " ")
+end)
+
 -- Light bounce reads back every number to 12 but has four levels (issue 1): the page offers 1 to 4 and nothing else.
 test("LB-12 the Light bounce row offers the game's four levels, 1 to 4, and lights the one the game holds", function()
     local e, s = boot()

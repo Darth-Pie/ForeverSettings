@@ -60,8 +60,10 @@ local TEMPLATES                                     -- template name -> function
 local function addFontCalls(f)
     function f:SetFontObject(object)
         assert(type(object) == "table" and object.members, "SetFontObject needs a font object")
-        self._fontObject, self._textColor = object, nil
+        self._fontObject, self._textColor, self._justifyH = object, nil, nil
     end
+    function f:SetJustifyH(h) self._justifyH = h end
+    function f:GetJustifyH() return self._justifyH or "CENTER" end
     function f:GetFontObject() return self._fontObject end
     function f:SetFont(path) return not BADFONTS[path] end
     function f:SetTextColor(r, g, b, a) self._textColor = { r, g, b, a } end
@@ -175,7 +177,7 @@ local function makeFrame(kind, name, parent, template)
         function fs:SetPoint(...) self._point = { ... } end
         function fs:ClearAllPoints() self._point = nil end
         function fs:SetWidth(w) self._width = w end
-        function fs:SetJustifyH(h) self._justifyH = h end
+
         function fs:SetJustifyV(v) self._justifyV = v end
         function fs:SetWordWrap(on) self._wordWrap = on end
         addFontCalls(fs)
@@ -349,6 +351,12 @@ function H.ellesmere()
     for _, name in ipairs({ "Shell", "Panel", "Inset", "Button", "EditBox", "Checkbox", "ScrollBar", "CloseButton" }) do
         S[name] = recorder(host.calls, name)
     end
+    -- Its Button fades every texture the button has by then, except those it is told to keep.
+    function S.Button(b)
+        host.calls[#host.calls + 1] = { "Button", b }
+        for _, tex in ipairs(b.textures) do tex:SetAlpha(0) end
+    end
+    host.S = S
     function S.GetAccentColor() return host.accent[1], host.accent[2], host.accent[3] end
     function S.GetPanelColor() return 0.07, 0.07, 0.07, 1 end
     function S.GetFont() return host.font, "OUTLINE" end
