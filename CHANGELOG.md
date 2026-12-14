@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1
+
+- **Thin lines are now the same thickness everywhere in the windows**, the graph's lines and the target marks on My results with them. At many UI scales some were drawn one pixel thick and others two.
+
 ## 0.12.0
 
 ForeverSettings matches your UI.

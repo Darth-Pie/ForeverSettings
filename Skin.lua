@@ -108,12 +108,12 @@ function skin.dot(parent, colorName)
     return dot
 end
 
--- A one-pixel line across the parent in the divider colour.
-function skin.divider(parent, width)
+-- A one-pixel line in the divider colour, across the parent or, with `upright`, down it.
+function skin.divider(parent, length, upright)
     local line = parent:CreateTexture(nil, "BORDER")
     skin.paint(line, "divider")
-    line:SetHeight(1)
-    if width then line:SetWidth(width) end
+    Theme.Thin(line, upright and "SetWidth" or "SetHeight", 1)
+    if length then line[upright and "SetHeight" or "SetWidth"](line, length) end
     return line
 end
 
@@ -153,7 +153,7 @@ function skin.button(parent, text, width, height)
     b.bar = b:CreateTexture(nil, "ARTWORK")
     b.bar:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
     b.bar:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-    b.bar:SetHeight(2)
+    Theme.Thin(b.bar, "SetHeight", 2)
     local setEnabled = b.SetEnabled
     function b:SetEnabled(on)
         setEnabled(self, on)
@@ -198,7 +198,7 @@ function skin.navItem(parent, text, width, height)
     row.bg:SetAllPoints(row)
     row.bar = row:CreateTexture(nil, "ARTWORK")
     skin.paint(row.bar, "accent")
-    row.bar:SetWidth(2)
+    Theme.Thin(row.bar, "SetWidth", 2)
     row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
     row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
     local label = skin.text(row, "normal", "text", width - 20)
@@ -277,7 +277,7 @@ function skin.slider(parent, name, width, min, max, step)
     if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
     local track = slider:CreateTexture(nil, "BACKGROUND")
     skin.paint(track, "axis")
-    track:SetHeight(2)
+    Theme.Thin(track, "SetHeight", 2)
     track:SetPoint("LEFT", slider, "LEFT", 0, 0)
     track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
     local thumb = slider:CreateTexture(nil, "OVERLAY")
@@ -370,6 +370,7 @@ function skin.window(name, width, height, title)
         if listedName == name then listed = true end
     end
     if not listed and name then tinsert(UISpecialFrames, name) end
+    f:HookScript("OnShow", Theme.FitLines)
     f:Hide()
     return f
 end

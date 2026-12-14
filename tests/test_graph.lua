@@ -298,6 +298,17 @@ test("GR-7 drawing another graph, clearing, or drawing nothing leaves nothing of
     return sameAsFresh and cleared and nothing and #pointButtons(fresh) == 2, #pointButtons(parent) .. " " .. #pointButtons(fresh)
 end)
 
+test("GR-7b without the client's lines, clearing a graph takes the squares of its curve off the screen too", function()
+    local _, graph, r = boot({ lines = false })
+    local m = modelOf(r)
+    local parent = newParent()
+    local g = graph.new(parent)
+    g:draw(RECT, graphOf(m, "graphicsShadowQuality"), m.axis)
+    local drawn = #texturesOf(parent, graph.COLORS.line)
+    g:clear()
+    return drawn > 0 and shownTextures(parent) == 0, drawn .. " " .. shownTextures(parent)
+end)
+
 test("GR-8 a graph with no measured point draws only its axis and raises nothing", function()
     local _, graph, r = boot()
     local m = modelOf(r)

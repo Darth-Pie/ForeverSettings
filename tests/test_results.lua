@@ -463,6 +463,46 @@ test("RW-43 the target is a short mark over each bar, never through the bar labe
     return ok, tostring(#marks) .. " " .. tostring(marks[1] and marks[1]._height)
 end)
 
+test("RW-45 a result with fewer bars than the one shown before it keeps none of that one's target marks", function()
+    local e, r = boot()
+    emptyCrowded(e)
+    local counts, ok = {}, true
+    for i, show in ipairs({ function() r.show(T1(), 300) end, function() r.show(crowdFor(e, -0.05, -0.02), 144) end }) do
+        show()
+        local f = window()
+        local bars = #barsOf(f, r.COLORS.now) + #barsOf(f, r.COLORS.after)
+        counts[i] = #barsOf(f, r.COLORS.target)
+        ok = ok and counts[i] == bars
+    end
+    return ok and counts[1] == 2 and counts[2] < 2, table.concat(counts, " ")
+end)
+
+-- Where a unit is 1.2 pixels, a line of whole units is thicker in some places than in others.
+test("RW-44 every thin line of My results, the graph's and the target's with them, is a whole number of pixels thick", function()
+    local e, r = boot()
+    UIParent:SetScale(0.64)
+    r.show(T1(), 300)
+    local seen, bad = {}, {}
+    for _, frame in ipairs(H.frames()) do
+        for _, tex in ipairs(frame.textures) do
+            for _, size in ipairs({ tex._width or 0, tex._height or 0 }) do
+                if size > 0 and size <= 2.5 then
+                    local px = H.pixels(frame, size)
+                    seen[#seen + 1] = px
+                    if not near(px, math.floor(px + 0.5)) then bad[#bad + 1] = px end
+                end
+            end
+        end
+    end
+    local drawn = true
+    for _, color in ipairs({ r.COLORS.target, e.ns.graph.COLORS.axis, e.ns.graph.COLORS.grid }) do
+        local n = 0
+        for _, frame in ipairs(H.frames()) do n = n + #barsOf(frame, color) end
+        drawn = drawn and n >= 2
+    end
+    return drawn and #seen > 10 and #bad == 0, tostring(drawn) .. " " .. #seen .. " lines, not whole: " .. table.concat(bad, " ")
+end)
+
 test("RW-9b a page whose drawing fails inside My settings prints the changes and says so once, as the results", function()
     local e, r = boot()
     STRINGHEIGHT = function() error("no heights today") end

@@ -97,7 +97,8 @@ function graph.new(parent)
     local g = {}
     local dots = newPool(function() return newMark(parent, POINT) end)
     local rings = newPool(function() return newMark(parent, RING) end)
-    local textures = newPool(function() return parent:CreateTexture(nil, "ARTWORK") end)
+    local function newTexture() return parent:CreateTexture(nil, "ARTWORK") end
+    local squares, rules = newPool(newTexture), newPool(newTexture)     -- apart: a rule stays fitted to whole pixels
     local strings = newPool(function() return ns.skin.text(parent, "small", "text") end)
     local buttons = newPool(function()
         local b = CreateFrame("Button", nil, parent)
@@ -109,12 +110,18 @@ function graph.new(parent)
     -- The client's line object when it has one; a client that raises when asked for one falls back to squares for good.
     local useLines = type(parent.CreateLine) == "function"
 
-    local function box(color, x, y, w, h)
-        local tex = take(textures)
+    local function place(pool, color, x, y)
+        local tex = take(pool)
         ns.skin.paint(tex, color)
         tex:ClearAllPoints()
         tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-        tex:SetSize(w, h)
+        return tex
+    end
+    -- A one-pixel line from (x, y), to the right or, with `upright`, down.
+    local function rule(color, x, y, length, upright)
+        local tex = place(rules, color, x, y)
+        tex[upright and "SetHeight" or "SetWidth"](tex, length)
+        ns.Theme.Thin(tex, upright and "SetWidth" or "SetHeight", 1)
     end
     -- A round mark centred on (cx, cy): filled in `fillColor` (nil: clear) with an edge in `edgeColor` (nil: the fill's).
     local function mark(pool, role, cx, cy, fillColor, edgeColor)
@@ -158,23 +165,23 @@ function graph.new(parent)
         local dx, dy = x2 - x1, y2 - y1
         local count = math.max(1, math.floor(math.sqrt(dx * dx + dy * dy) / DOT_STEP))
         for k = 0, count do
-            box(COLORS.line, x1 + dx * k / count - DOT / 2, y1 + dy * k / count - DOT / 2, DOT, DOT)
+            place(squares, COLORS.line, x1 + dx * k / count - DOT / 2, y1 + dy * k / count - DOT / 2):SetSize(DOT, DOT)
         end
     end
 
     function g:draw(rect, entry, axis, options)
         options = options or {}
         local pickedColor = options.pickColor == "crowded" and COLORS.pickedCrowd or COLORS.picked
-        textures.used, strings.used, buttons.used, segments.used, dots.used, rings.used = 0, 0, 0, 0, 0, 0
+        squares.used, rules.used, strings.used, buttons.used, segments.used, dots.used, rings.used = 0, 0, 0, 0, 0, 0, 0
         if entry and axis then
             local lay = graph.layout(entry, axis, rect)
             local plot = lay.plot
             for _, tick in ipairs(lay.ticks) do
-                box(COLORS.grid, plot.x, tick.y, plot.width, 1)
+                rule(COLORS.grid, plot.x, tick.y, plot.width)
                 say(tick.label, rect.x, tick.y - 6, graph.MARGIN.left - 6, COLORS.label)
             end
-            box(COLORS.axis, plot.x, plot.y, 1, plot.height)
-            box(COLORS.axis, plot.x, plot.y + plot.height, plot.width, 1)
+            rule(COLORS.axis, plot.x, plot.y, plot.height, true)
+            rule(COLORS.axis, plot.x, plot.y + plot.height, plot.width)
             local points = lay.points
             for k = 1, #points - 1 do join(points[k].x, points[k].y, points[k + 1].x, points[k + 1].y) end
             for k, item in ipairs(points) do
@@ -222,7 +229,8 @@ function graph.new(parent)
                 button:SetScript("OnClick", onPick and function() onPick(value) end or nil)
             end
         end
-        release(textures)
+        release(squares)
+        release(rules)
         release(strings)
         release(buttons)
         release(segments)

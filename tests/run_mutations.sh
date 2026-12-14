@@ -569,6 +569,7 @@ graph-draw-leftover-buttons|test_graph|GR-7|killed
 graph-draw-leftover-lines|test_graph|GR-7|killed
 graph-draw-leftover-text|test_graph|GR-7|killed
 graph-draw-leftover-boxes|test_graph|GR-7|killed
+graph-draw-leftover-squares|test_graph|GR-7b|killed
 graph-draw-clear-keeps|test_graph|GR-7|killed
 graph-draw-nil-axis-draws|test_graph|GR-8|killed
 results-w2-verdict-missing|test_results|RW-31|killed
@@ -831,6 +832,12 @@ tm-font-redraws-in-test|test_settings|TM-4|killed
 th-no-refresh|test_skin|TH-3|killed
 th-unguarded|test_skin|TH-5|killed
 th-own-ignored|test_skin|TH-6|killed
+tl-divider-a-unit|test_skin|TL-1,TL-3,TL-4|killed
+tl-line-vanishes|test_skin|TL-3|killed
+tl-not-fitted-again|test_skin|TL-4|killed
+tl-graph-a-unit|test_results|RW-44|killed
+tl-mark-a-unit|test_results|RW-44|killed
+tl-marks-left-behind|test_results|RW-45|killed
 tm-choice-not-stored|test_settings|TM-1,TM-2|killed
 tm-box-always-ticked|test_settings|TM-1|killed
 tm-box-stays|test_settings|TM-1|killed

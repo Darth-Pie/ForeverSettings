@@ -364,6 +364,52 @@ test("TH-9 text keeps its side through a change, and a divider can be seen on El
     return left and r + g + b > 1, tostring(left) .. " " .. r + g + b
 end)
 
+-- At this scale a unit is 1.2 pixels: a line one unit thick covers one pixel in some places and two in others.
+local UNEVEN = 0.64
+
+test("TL-1 the lines of the windows' parts are a whole number of pixels thick, whatever a unit is", function()
+    local _, skin, theme = boot()
+    UIParent:SetScale(UNEVEN)
+    local slider = skin.slider(UIParent, nil, 100, 0, 1, 1)
+    local px = {
+        H.pixels(UIParent, skin.divider(UIParent)._height), H.pixels(UIParent, skin.divider(UIParent, nil, true)._width),
+        H.pixels(UIParent, skin.button(UIParent, "High", 80, 24).bar._height) / 2,
+        H.pixels(UIParent, skin.navItem(UIParent, "Home", 149, 28).bar._width) / 2,
+        H.pixels(UIParent, slider.textures[1]._height) / 2,
+    }
+    for i, line in ipairs(theme.Outline(CreateFrame("Frame", nil, UIParent))) do
+        px[#px + 1] = H.pixels(UIParent, i <= 2 and line._height or line._width)
+    end
+    local ok = #px == 9
+    for _, n in ipairs(px) do ok = ok and near(n, 1) end
+    return ok, table.concat(px, " ")
+end)
+
+test("TL-2 a divider takes its length along the way it runs", function()
+    local _, skin = boot()
+    local across, down = skin.divider(UIParent, 50), skin.divider(UIParent, 50, true)
+    return across._width == 50 and down._height == 50, tostring(across._width) .. " " .. tostring(down._height)
+end)
+
+test("TL-3 a thin line never vanishes on a small scale", function()
+    local _, skin = boot()
+    UIParent:SetScale(0.2)
+    local px = H.pixels(UIParent, skin.divider(UIParent)._height)
+    return near(px, 1), tostring(px)
+end)
+
+test("TL-4 a window fits its lines again when it opens after the player changed the scale", function()
+    local _, skin = boot()
+    local w = skin.window("SkinTestWindow", 400, 300, "Title")
+    local line = skin.divider(w.page)
+    w:Show()
+    w:Hide()
+    UIParent:SetScale(UNEVEN)
+    w:Show()
+    local px = H.pixels(w.page, line._height)
+    return near(px, 1), tostring(px)
+end)
+
 test("TH-6 with the addon's own look chosen, the player's UI is asked nothing", function()
     local e, skin, theme = boot("ellesmere")
     ForeverSettingsDB.ui = { theme = "own" }

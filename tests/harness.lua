@@ -73,6 +73,15 @@ local function addFontCalls(f)
     end
 end
 
+-- A region's scale on screen: its own times that of every parent.
+local function effectiveScale(region)
+    local scale = 1
+    while region do scale, region = scale * (region._scale or 1), region.parent end
+    return scale
+end
+-- How many pixels of the screen `size` units of a region cover: the screen is 768 units high at scale 1, whatever its pixels.
+function H.pixels(region, size) return size * effectiveScale(region) * select(2, GetPhysicalScreenSize()) / 768 end
+
 local function makeFrame(kind, name, parent, template)
     local f = { kind = kind, name = name, parent = parent, template = template, events = {}, scripts = {}, shown = true,
         children = {}, fontStrings = {}, textures = {}, lines = {}, enabled = true, checked = false }
@@ -98,6 +107,8 @@ local function makeFrame(kind, name, parent, template)
             return line
         end
     end
+    function f:SetScale(s) self._scale = s end
+    function f:GetEffectiveScale() return effectiveScale(self) end
     function f:RegisterEvent(e) self.events[e] = true end
     function f:UnregisterEvent(e) self.events[e] = nil end
     function f:SetScript(k, fn) self.scripts[k] = fn end
@@ -206,6 +217,7 @@ local function makeFrame(kind, name, parent, template)
         function tex:SetAlpha(a) self._alpha = a end
         function tex:SetWidth(w) self._width = w end
         function tex:SetHeight(h) self._height = h end
+        function tex:GetEffectiveScale() return effectiveScale(self) end
         function tex:SetSize(w, h) self._width, self._height = w, h end
         -- _point is the last anchor given; _points every anchor in order (a texture anchored at two corners stretches between them).
         function tex:SetPoint(...)
@@ -512,6 +524,15 @@ function H.boot(cvars, opts)
 
     -- The client's UI surface that UI.lua touches. Menu systems are chosen with opts.menu: "new" (default), "old", "none".
     _G.UIParent = makeFrame("Frame", "UIParent")
+    UIParent:SetScale(768 / 1440)                   -- one unit is one pixel, until a test sets another scale
+    -- As in Blizzard_SharedXML/PixelUtil.lua.
+    _G.PixelUtil = { GetNearestPixelSize = function(size, scale, minPixels)
+        if size == 0 and (not minPixels or minPixels == 0) then return 0 end
+        local unit = 768 / select(2, GetPhysicalScreenSize())
+        local pixels = math.floor(size * scale / unit + 0.5)
+        if minPixels then pixels = math.max(pixels, minPixels) end
+        return pixels * unit / scale
+    end }
     _G.Minimap = makeFrame("Frame", "Minimap")
     function Minimap:GetWidth() return 140 end
     function Minimap:GetCenter() return 1000, 800 end

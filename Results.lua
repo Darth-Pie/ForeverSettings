@@ -167,6 +167,7 @@ local function build(into)
     p.panel:SetSize(PANEL_WIDTH, PANEL_HEIGHT)
     p.graph = ns.graph and ns.graph.new(p.panel) or nil
     p.fsMain, p.texMain = newPool(into, textMaker), newPool(into, textureMaker)
+    p.texMarks = newPool(into, textureMaker)         -- apart from the bars: a mark stays fitted to whole pixels
     p.fsPanel = newPool(p.panel, textMaker)
     p.rows = newPool(into, makeRow)
     p.buttons = {}
@@ -234,7 +235,8 @@ local function draw()
         if h.after then row(h.after, COLORS.after) end
         -- The target: a short mark over each bar, so it never runs through the labels above the bars.
         for _, y in ipairs(barTops) do
-            bar(p.texMain, COLORS.target, CHART_X + h.target.fraction * CHART_WIDTH, y - 3, 2, 14 + 6)
+            local mark = bar(p.texMarks, COLORS.target, CHART_X + h.target.fraction * CHART_WIDTH, y - 3, 2, 14 + 6)
+            ns.Theme.Thin(mark, "SetWidth", 2)
         end
         put(p.fsMain, h.target.label, CHART_X, left, CHANGES_X - 10)
         left = left + 24
@@ -321,6 +323,7 @@ local function draw()
 
     release(p.fsMain, true)
     release(p.texMain)
+    release(p.texMarks)
     release(p.fsPanel, true)
     release(p.rows)
 
