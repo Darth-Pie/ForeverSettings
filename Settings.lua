@@ -67,6 +67,9 @@ local ABOUT_LINES = {
     "Problems or ideas: open an issue on GitHub (Darth-Pie/ForeverSettings).",
 }
 
+local MATCH_TEXT = "Match ElvUI or EllesmereUI"
+local MATCH_NOTE = "With one of them installed, this window takes its look, accent color and font. Type /reload to see the change."
+
 -- The addon's version from its TOC, or "unknown".
 local function addonVersion()
     local get = C_AddOns and C_AddOns.GetAddOnMetadata or _G.GetAddOnMetadata
@@ -368,7 +371,8 @@ function settings.model(st, ctx)
             text = label .. ": " .. (saved and saved.line or "not done yet.") }
     end
     if not any then view.resultsPage.none = NO_RESULTS end
-    view.about = { version = addonVersion(), lines = ABOUT_LINES }
+    view.about = { version = addonVersion(), lines = ABOUT_LINES,
+        match = { text = MATCH_TEXT, note = MATCH_NOTE, checked = ctx.ownLook ~= true } }
     local saved = home.saved or {}
     view.home.tests = {
         { key = "best", text = "Find my best settings", enabled = locked == nil, done = saved.best == true },
@@ -541,6 +545,8 @@ local function context(withCosts)
         resolved = ns.bench and ns.bench.resolve() or {}, locked = lockReason(), size = sizeContext(),
         dynamicScale = dynamicContext(), running = ns.guide and ns.guide.running and ns.guide.running() == true or false,
     }
+    local look = ns.ui and ns.ui.state()
+    ctx.ownLook = look ~= nil and look.theme == "own"
     local fsdb = ns.db and ns.db()
     local hasReport = false
     for _, entry in ipairs(ns.bench and ns.bench.history and ns.bench.history() or {}) do
@@ -686,6 +692,13 @@ function settings.click(key)
         draw()
         return
     end
+    -- The look is no graphics setting, so this works in combat too. It is picked once, at login: the note says to /reload.
+    if key == "about:match" then
+        local look = ns.ui and ns.ui.state()
+        if look then look.theme = look.theme == "own" and "auto" or "own" end
+        draw()
+        return
+    end
     -- Show last report (the Advanced tools): reading a report is no change, so it works in combat.
     if key == "adv:report" then
         local last
@@ -825,8 +838,7 @@ function settings.click(key)
 end
 
 -- The window (frame adapter) ----------------------------------------------------------------------------------------
--- Drawn from the flat widgets of Skin.lua (spec 2026-11-02-flat-hub-window-design.md): a header, the page list at the left, the
--- page area. Nothing scrolls.
+-- Drawn from the widgets of Skin.lua: a header, the page list at the left, the page area. Nothing scrolls.
 
 local skin = ns.skin
 local frame, parts
@@ -884,14 +896,10 @@ local function clicked(self) settings.click(self.key) end
 
 -- The words of a level button that the button is too small for ("(lowest)" and "(highest)") show in a tooltip.
 local function showTip(self)
-    if GameTooltip and self.tip then
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(self.tip)
-        GameTooltip:Show()
-    end
-end
-local function hideTip()
-    if GameTooltip then GameTooltip:Hide() end
+    local tip = self.tip and skin.tooltip(self, "ANCHOR_TOP")
+    if not tip then return end
+    tip:SetText(self.tip)
+    tip:Show()
 end
 
 -- The picture sharpness slider: dragging moves the label, letting go applies the size (rebuilding the game's render targets at
@@ -958,10 +966,10 @@ local function build()
     local captionY = 12 + #TABS * (SAVE_H + SAVE_GAP)
     p.saveCaption = skin.text(page, "small", "dim", SAVE_W)
     p.saveCaption:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", SAVE_X, captionY)
-    p.saveNote = skin.text(page, "small", "accentLight", SAVE_W)
+    p.saveNote = skin.text(page, "small", "accent", SAVE_W)
     p.saveNote:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", SAVE_X, captionY)
     local rule = page:CreateTexture(nil, "BORDER")
-    rule:SetColorTexture(skin.color("divider"))
+    skin.paint(rule, "divider")
     rule:SetWidth(1)
     rule:SetPoint("TOPLEFT", page, "TOPLEFT", NAV_WIDTH, 0)
     rule:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", NAV_WIDTH, 0)
@@ -981,7 +989,7 @@ local function build()
     other.key = "rocker:other"
     other.dot = skin.dot(other, "dim")
     other.dot:SetPoint("RIGHT", other, "RIGHT", 0, 0)
-    other.label = skin.text(other, "small", "bright", 76)
+    other.label = skin.text(other, "small", "text", 76)
     other.label:SetJustifyH("RIGHT")
     other.label:SetPoint("RIGHT", other.dot, "LEFT", -6, 0)
     other:Hide()
@@ -1000,7 +1008,7 @@ local function build()
     p.area = area
     p.title = skin.text(area, "large", "accent", AREA_W)
     p.title:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -2)
-    p.readOnly = skin.text(area, "normal", "accentLight", AREA_W)
+    p.readOnly = skin.text(area, "normal", "accent", AREA_W)
     p.editButtons = {}
     for i, key in ipairs(TABS) do
         local button = skin.button(area, TAB_TEXT[key], EDIT_W, EDIT_H)
@@ -1018,7 +1026,7 @@ local function build()
         box:SetScript("OnClick", clicked)
         return box
     end)
-    p.names = newPool(area, function(parent) return skin.text(parent, "normal", "bright") end)
+    p.names = newPool(area, function(parent) return skin.text(parent, "normal", "text") end)
     p.matters = newPool(area, function(parent)
         local fs = skin.text(parent, "small", "dim")
         fs:SetJustifyH("RIGHT")
@@ -1028,9 +1036,8 @@ local function build()
     p.levels = newPool(area, function(parent)
         local button = skin.button(parent, "", LEVEL_W, LEVEL_H)
         button:SetScript("OnClick", clicked)
-        local enter, leave = button:GetScript("OnEnter"), button:GetScript("OnLeave")
-        button:SetScript("OnEnter", function(self) enter(self) showTip(self) end)
-        button:SetScript("OnLeave", function(self) leave(self) hideTip() end)
+        button:HookScript("OnEnter", showTip)
+        button:HookScript("OnLeave", skin.hideTooltip)
         return button
     end)
     -- The second line under a level button: what that level costs against the level held.
@@ -1042,7 +1049,7 @@ local function build()
     end)
 
     -- The picture sharpness block of the Picture size page.
-    p.sizeLabel = skin.text(area, "normal", "bright", AREA_W)
+    p.sizeLabel = skin.text(area, "normal", "text", AREA_W)
     p.sizeSlider = makeSlider(area, p)
     p.sizeBack = skin.button(area, "Back to 100%", SIZE_BACK_WIDTH, 24)
     p.sizeBack.key = "sizeback"
@@ -1053,7 +1060,7 @@ local function build()
     p.dynamicLine = skin.text(area, "small", "dim", AREA_W)
 
     -- The Home page: the profile in use, four profile cards (title and note, centred), the two test buttons.
-    p.inUse = skin.text(area, "normal", "bright", AREA_W)
+    p.inUse = skin.text(area, "normal", "text", AREA_W)
     p.profileCards = {}
     for i = 1, #PROFILE_KEYS do
         local card = skin.button(area, "", HOME_CARD_W, HOME_CARD_H)
@@ -1096,7 +1103,7 @@ local function build()
     p.goTest = skin.button(area, "Go to Find my settings", TEST_BTN_W, TEST_BTN_H)
     p.goTest.key = "page:test"
     p.goTest:SetScript("OnClick", clicked)
-    p.progressLine = skin.text(area, "normal", "accentLight", AREA_W)
+    p.progressLine = skin.text(area, "normal", "accent", AREA_W)
     -- The frames Guide.lua and Results.lua draw into: the whole page area, each shown only on its own page.
     p.hosts = {}
     for key in pairs(HOSTED) do
@@ -1106,8 +1113,14 @@ local function build()
         host:Hide()
         p.hosts[key] = host
     end
-    p.aboutVersion = skin.text(area, "normal", "bright", AREA_W)
+    p.aboutVersion = skin.text(area, "normal", "text", AREA_W)
     p.aboutText = skin.text(area, "normal", "text", AREA_W)
+    p.matchBox = skin.check(area)
+    p.matchBox.key = "about:match"
+    p.matchBox:SetScript("OnClick", clicked)
+    p.matchBox:Hide()
+    p.matchText = skin.text(area, "normal", "text", AREA_W - 24)
+    p.matchNote = skin.text(area, "small", "dim", AREA_W - 24)
     -- The first turn-on of Advanced, then the Advanced pages: the warning, the risky line, and under the effects cards the tools.
     p.acceptText = skin.text(area, "normal", "warning", AREA_W)
     p.acceptButtons = {}
@@ -1213,7 +1226,7 @@ function settings.render()
     p.rocker:SetEnabled(rocker.enabled)
     if rocker.other then
         p.rockerOther.label:SetText(rocker.other.text)
-        p.rockerOther.label:SetTextColor(skin.color(rocker.enabled and "bright" or "textDisabled"))
+        skin.setColor(p.rockerOther.label, rocker.enabled and "text" or "textDisabled")
         p.rockerOther.dot:SetColorName(rocker.enabled and rocker.other.color or "textDisabled")
         p.rockerOther:Show()
     else
@@ -1300,8 +1313,7 @@ function settings.render()
         box.key = "keep:" .. row.cvar
         box:SetChecked(row.kept)
         box:SetEnabled(row.enabled)
-        box:ClearAllPoints()
-        box:SetPoint("TOPLEFT", p.area, "TOPLEFT", x, -(top + 1))
+        box:PlaceAt(p.area, x, top + 1)
         local name = take(p.names)
         name:SetText(row.name)
         -- Room for the corner text: "matters: some" on a measured card, the shorter "risky" or nothing on an Advanced one.
@@ -1314,7 +1326,7 @@ function settings.render()
         if row.tag or row.mattersWords then
             local worth = take(p.matters)
             worth:SetText(row.tag or ("matters: " .. row.mattersWords))
-            worth:SetTextColor(skin.color(row.tag and "warning" or "dim"))
+            skin.setColor(worth, row.tag and "warning" or "dim")
             worth:SetWidth(row.tag and 46 or 96)
             worth:ClearAllPoints()
             worth:SetPoint("TOPRIGHT", p.area, "TOPLEFT", x + cardW, -(top + 2))
@@ -1343,7 +1355,7 @@ function settings.render()
             if level.cost then
                 local cost = take(p.costs)
                 cost:SetText(level.cost)
-                cost:SetTextColor(skin.color(level.cost == "now" and "accentLight" or "dim"))
+                skin.setColor(cost, level.cost == "now" and "accent" or "dim")
                 cost:ClearAllPoints()
                 cost:SetPoint("TOPLEFT", p.area, "TOPLEFT", bx - (COST_W - LEVEL_W) / 2, -(by + LEVEL_H + 2))
             end
@@ -1395,8 +1407,7 @@ function settings.render()
         y = y + 6
         p.advRaid:SetChecked(tools.raid.checked)
         p.advRaid:SetEnabled(tools.raid.enabled)
-        p.advRaid:ClearAllPoints()
-        p.advRaid:SetPoint("TOPLEFT", p.area, "TOPLEFT", 0, -(y + 1))
+        p.advRaid:PlaceAt(p.area, 0, y + 1)
         p.advRaid:Show()
         placeText(p.advRaidText, tools.raid.text, 22)
         if tools.raidOff then placeText(p.advRaidOff, tools.raidOff, 22) else hideText(p.advRaidOff) end
@@ -1533,9 +1544,18 @@ function settings.render()
     if view.page == "about" then
         placeText(p.aboutVersion, "Version " .. view.about.version)
         placeText(p.aboutText, table.concat(view.about.lines, "\n"))
+        y = y + 8
+        p.matchBox:SetChecked(view.about.match.checked)
+        p.matchBox:PlaceAt(p.area, 0, y - 1)
+        p.matchBox:Show()
+        placeText(p.matchText, view.about.match.text, 22)
+        placeText(p.matchNote, view.about.match.note, 22)
     else
         hideText(p.aboutVersion)
         hideText(p.aboutText)
+        p.matchBox:Hide()
+        hideText(p.matchText)
+        hideText(p.matchNote)
     end
 
     -- The picture sharpness block, under the card of the Picture size page.
@@ -1565,7 +1585,7 @@ function settings.render()
         hideText(p.sizeNote)
     end
     if view.page == "size" and view.dynamicLine then
-        p.dynamicLine:SetTextColor(skin.color(ctx.dynamicScale.on and "warning" or "dim"))
+        skin.setColor(p.dynamicLine, ctx.dynamicScale.on and "warning" or "dim")
         placeText(p.dynamicLine, view.dynamicLine)
     else
         hideText(p.dynamicLine)

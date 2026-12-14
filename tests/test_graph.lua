@@ -8,6 +8,7 @@ local function boot(opts)
     opts = opts or {}
     opts.fresh = true
     local e = H.boot({ graphicsShadowQuality = "4", RenderScale = "1" }, opts)
+    SKIN = e.ns.skin
     return e, e.ns.graph, e.ns.recommend
 end
 local function near(a, b, eps) return a ~= nil and b ~= nil and math.abs(a - b) <= (eps or 1e-6) end
@@ -61,10 +62,12 @@ local function marks(f, role)
     end)
     return list
 end
+-- A colour table against a colour's name in Skin.lua (or another table).
 local function sameColor(a, b)
     if not a then return false end
+    if type(b) == "string" then b = { SKIN.color(b) } end
     for i = 1, 4 do
-        if math.abs(a[i] - b[i]) > 1e-9 then return false end
+        if math.abs((a[i] or 1) - b[i]) > 1e-9 then return false end
     end
     return true
 end
@@ -190,9 +193,9 @@ test("GR-4 points: round dots, the recommended one in its own colour, an outline
     local filled, recommended, rings = marks(parent, "point"), marks(parent, "recommended"), marks(parent, "ring")
     local grid = texturesOf(parent, graph.COLORS.grid)
     local axis = texturesOf(parent, graph.COLORS.axis)
-    local okFilled = #filled == 2 and filled[1]._width == 8 and filled[1]._height == 8 and sameColor(filled[1].box.fill._color, graph.COLORS.point)
-        and #recommended == 1 and recommended[1]._width == 8 and sameColor(recommended[1].box.fill._color, graph.COLORS.recommended)
-        and #rings == 1 and rings[1]._width == 16 and sameColor(rings[1].box.edge._color, graph.COLORS.ring) and rings[1].box.fill._color[4] == 0
+    local okFilled = #filled == 2 and filled[1]._width == 8 and filled[1]._height == 8 and sameColor(filled[1].disc.fill._color, graph.COLORS.point)
+        and #recommended == 1 and recommended[1]._width == 8 and sameColor(recommended[1].disc.fill._color, graph.COLORS.recommended)
+        and #rings == 1 and rings[1]._width == 16 and sameColor(rings[1].disc.edge._color, graph.COLORS.ring) and rings[1].disc.fill._color[4] == 0
     -- a curve with two doubtful points: an outlined dot each
     local odd = r.chartModel(r.choose(entry(4.0, rows("graphicsShadowQuality", 4.0,
         { { "0", -1.5 }, { "1", -0.30 }, { "2", -0.9 }, { "3", 0, current = true } })), 100))
@@ -200,7 +203,7 @@ test("GR-4 points: round dots, the recommended one in its own colour, an outline
     local g2 = graph.new(parent2)
     g2:draw(RECT, odd.graphs[1], odd.axis)
     local hollow = marks(parent2, "hollow")
-    local okHollow = #hollow == 2 and sameColor(hollow[1].box.edge._color, graph.COLORS.hollow) and hollow[1].box.fill._color[4] == 0
+    local okHollow = #hollow == 2 and sameColor(hollow[1].disc.edge._color, graph.COLORS.hollow) and hollow[1].disc.fill._color[4] == 0
     return okFilled and okHollow and #grid == #m.axis.ticks and #axis == 2 and #marks(parent2, "point") == 2,
         #filled .. " " .. #recommended .. " " .. #rings .. " " .. #grid .. " " .. #axis .. " " .. #hollow
 end)
@@ -329,25 +332,51 @@ test("GR-9 a tag over a point at the top of the axis stays inside the rectangle,
 end)
 
 -- The new look and the clicks (spec 2026-11-03-tests-and-results-in-my-settings-design.md M4, M5)
-local function rgbOf(e, name) local r, g, b, a = e.ns.skin.color(name) return { r, g, b, a } end
-local function hexIs(color, hex)
-    return color ~= nil and near(color[1], tonumber(hex:sub(1, 2), 16) / 255) and near(color[2], tonumber(hex:sub(3, 4), 16) / 255)
-        and near(color[3], tonumber(hex:sub(5, 6), 16) / 255)
-end
-
-test("GR-11 the graph's colours come from the window's palette and every element has its own", function()
+test("GR-11 the graph's colours come from the window's palette and every element that can be mistaken for another has its own", function()
     local e, graph = boot()
     local c = graph.COLORS
-    local want = { grid = "divider", axis = "border", line = "accentDim", point = "accentLight", hollow = "dim", ring = "bright",
-        recommended = "accent", picked = "profileEveryday", pickedCrowd = "profileCrowded" }
-    local ok, seen = true, {}
-    for key, name in pairs(want) do
-        ok = ok and sameColor(c[key], rgbOf(e, name))
-        local id = table.concat(c[key] or {}, ",")
-        if seen[id] then ok = false end
+    local seen, bad = {}, {}
+    for _, key in ipairs({ "grid", "axis", "line", "point", "hollow", "recommended", "picked", "pickedCrowd" }) do
+        local id = table.concat({ e.ns.skin.color(c[key]) }, ",")
+        if id == "" or seen[id] then bad[#bad + 1] = key end
         seen[id] = true
     end
-    return ok and hexIs(c.line, "6f72c8"), tostring(ok)
+    return #bad == 0 and c.picked == "profileEveryday" and c.pickedCrowd == "profileCrowded" and c.recommended == "accent"
+        and e.ns.skin.color(c.ring) ~= nil, table.concat(bad, ",")
+end)
+
+-- A graph that is on screen while the player changes their UI's colours.
+test("GR-20 a graph already drawn follows the player's UI when its accent changes; the picked point keeps its profile's colour", function()
+    local e, graph, r = boot({ host = "ellesmere" })
+    e.login()
+    local m = modelOf(r)
+    local parent = newParent()
+    local recommended = graphOf(m, "graphicsShadowQuality").recommended
+    graph.new(parent):draw(RECT, graphOf(m, "graphicsShadowQuality"), m.axis)
+    local dot = marks(parent, "recommended")[1]
+    local before = dot ~= nil and dot.disc.fill._color[1] == 0 and dot.disc.fill._color[2] == 0.8
+    e.host.accent = { 0.9, 0.1, 0.2 }
+    e.host.changed()
+    local after = dot.disc.fill._color[1] == 0.9 and dot.disc.fill.pictures[1]._vertex[1] == 0.9
+    local line = texturesOf(parent, graph.COLORS.axis)
+    return before and after and #line > 0 and #ERRORS == 0, tostring(before) .. tostring(after) .. table.concat(ERRORS, " ") .. tostring(recommended)
+end)
+
+test("GR-21 a tooltip the game has locked is left alone", function()
+    local e, graph, r = boot()
+    local m = modelOf(r)
+    local parent = newParent()
+    graph.new(parent):draw(RECT, graphOf(m, "graphicsShadowQuality"), m.axis, { onPick = function() end, pickColor = "everyday" })
+    GameTooltip.forbidden = true
+    local tried = 0
+    walk(parent, function(f)
+        if f.kind == "Button" and f.scripts.OnEnter then
+            tried = tried + 1
+            f.scripts.OnEnter(f)
+            f.scripts.OnLeave(f)
+        end
+    end)
+    return tried > 0 and #GameTooltip.lines == 0, tostring(tried)
 end)
 
 test("GR-12 points and rings are drawn from the rounded-box pictures: an 8 pixel dot, a 16 pixel ring", function()
@@ -376,8 +405,8 @@ test("GR-13 a picked point is drawn in the colour of the profile it will be save
     local picked, picked2 = marks(parent, "picked")[1], marks(parent2, "picked")[1]
     local button = pointButtons(parent)[1]
     button.scripts.OnEnter(button)
-    return picked ~= nil and sameColor(picked.box.fill._color, graph.COLORS.picked) and picked2 ~= nil
-        and sameColor(picked2.box.fill._color, graph.COLORS.pickedCrowd) and countExact(parent, "your pick") == 1
+    return picked ~= nil and sameColor(picked.disc.fill._color, graph.COLORS.picked) and picked2 ~= nil
+        and sameColor(picked2.disc.fill._color, graph.COLORS.pickedCrowd) and countExact(parent, "your pick") == 1
         and countExact(parent, "recommended") == 1 and #marks(parent, "recommended") == 1
         and GameTooltip.lines[2] == "about 333 fps if only this setting changes (your pick)", tostring(GameTooltip.lines[2])
 end)
@@ -395,7 +424,7 @@ test("GR-19 a click on the recommended point draws it in the pick colour with it
             if fs.shown and fs._text == "recommended" then tagColor = fs._textColor end
         end
     end)
-    return picked ~= nil and sameColor(picked.box.fill._color, graph.COLORS.picked) and #marks(parent, "recommended") == 0
+    return picked ~= nil and sameColor(picked.disc.fill._color, graph.COLORS.picked) and #marks(parent, "recommended") == 0
         and countExact(parent, "recommended") == 1 and countExact(parent, "your pick") == 0
         and sameColor(tagColor, graph.COLORS.picked), tostring(#marks(parent, "picked")) .. " " .. table.concat(texts(parent), ",")
 end)

@@ -15,7 +15,7 @@ end
 local function boot(over)
     over = over or {}
     local e = H.boot({ graphicsShadowQuality = "2", graphicsSSAO = "1", groundEffectDensity = "64", RenderScale = "1", vsync = "0" },
-        { fresh = true, settings = over.settings })
+        { fresh = true, settings = over.settings, host = over.host })
     local b, p = e.ns.bench, e.ns.profiles
     b.state().tiers.graphicsShadowQuality = { "0", "1", "2", "3", "4" }
     b.state().tiers.graphicsSSAO = { "0", "1", "2", "3", "4" }
@@ -1233,8 +1233,7 @@ test("S10-1 the page list ends with a caption and two buttons, Save as Everyday 
             and everyday._width == 126 and crowded._width == 126 and everyday._height == 28 and crowded._height == 28
             and crowded._point[1] == "BOTTOMLEFT" and crowded._point[4] == 12 and crowded._point[5] == 12
             and everyday._point[1] == "BOTTOMLEFT" and everyday._point[4] == 12 and everyday._point[5] == 46
-            and everyday.label._justifyH == "CENTER" and everyday.label._justifyV == "MIDDLE"
-            and crowded.label._justifyH == "CENTER" and crowded.label._justifyV == "MIDDLE" and hasText(f, SAVE_CAPTION)
+            and hasText(f, SAVE_CAPTION)
         if not good then bad[#bad + 1] = page end
     end
     local caption = fontStringWith(window(), SAVE_CAPTION)
@@ -1397,10 +1396,10 @@ test("ED-4 the window has no tabs and no footer; the header rocker stands left o
     return bare and shown and follows, tostring(bare) .. tostring(shown) .. tostring(follows)
 end)
 
--- The fill colour of one half of the rocker.
+-- The colour one half of the rocker is washed in, or nil while it is not the lit one.
 local function halfFill(f, key)
     local half = byKey(f, key)
-    return half and half.box.fill._color
+    return half and half.bg.shown and half.bg._color or nil
 end
 local function isColour(c, e, name)
     local r, g, b = e.ns.skin.color(name)
@@ -1423,18 +1422,18 @@ test("RK-1 the model: the rocker lights the profile in use; Original and Maximum
         tostring(every.rocker and every.rocker.lit)
 end)
 
-test("RK-2 the window: the lit half has its profile's colour and the other the control colour; on Original neither, with the dot and name beside", function()
+test("RK-2 the window: the lit half has its profile's colour and the other none; on Original neither, with the dot and name beside", function()
     local e, s, db, p = boot()
     s.open("light")
     local f = window()
-    local everyday = isColour(halfFill(f, "rocker:everyday"), e, "profileEveryday") and isColour(halfFill(f, "rocker:crowded"), e, "control")
+    local everyday = isColour(halfFill(f, "rocker:everyday"), e, "profileEveryday") and halfFill(f, "rocker:crowded") == nil
         and byKey(f, "rocker:everyday").label._text == "Everyday" and byKey(f, "rocker:crowded").label._text == "Crowded"
         and byKey(f, "rocker:other") == nil
     p.switch("original", true)
     s.redraw()
     local other = byKey(f, "rocker:other")
-    local original = isColour(halfFill(f, "rocker:everyday"), e, "control") and isColour(halfFill(f, "rocker:crowded"), e, "control")
-        and other ~= nil and other.label._text == "Original" and isColour(other.dot.box.fill._color, e, "profileOriginal")
+    local original = halfFill(f, "rocker:everyday") == nil and halfFill(f, "rocker:crowded") == nil
+        and other ~= nil and other.label._text == "Original" and isColour(other.dot.fill._color, e, "profileOriginal")
         and other._point[1] == "RIGHT" and other._point[2] == byKey(f, "rocker") and other._point[3] == "LEFT"
     return everyday and original, tostring(everyday) .. tostring(original)
 end)
@@ -1467,7 +1466,7 @@ test("RK-4 in combat and during a test the rocker is greyed and a click does not
     s.click("rocker:crowded")
     local dr = e.ns.skin.color("textDisabled")
     local test = byKey(f, "rocker:crowded").enabled == false and db.active == "everyday"
-        and byKey(f, "rocker:everyday").label._textColor[1] == dr and byKey(f, "rocker:crowded").label._textColor[1] == dr
+        and byKey(f, "rocker:everyday").bar.shown == false and H.labelColor(byKey(f, "rocker:crowded"))[1] == dr
     running = false
     s.redraw()
     s.click("rocker:crowded")
@@ -1500,9 +1499,7 @@ test("ED-6 with Maximum in use the page says so with Everyday and Crowded button
     -- the game's level still shows, greyed (the fresh review of 2026-11-02, finding 1)
     local held = byKey(f, "level:graphicsShadowQuality:" .. CVARS.graphicsShadowQuality)
     local other = byKey(f, "level:graphicsShadowQuality:" .. (CVARS.graphicsShadowQuality == "0" and "1" or "0"))
-    local selR = e.ns.skin.color("selected")
-    local fillR = e.ns.skin.color("fill")
-    shown = shown and held.bg._color[1] == selR and other.bg._color[1] == fillR
+    shown = shown and held.bg.shown and isColour(held.bg._color, e, "accent") and not other.bg.shown
     local before = CVARS.graphicsShadowQuality
     s.click("level:graphicsShadowQuality:0")
     s.click("keep:graphicsSSAO")
@@ -1589,7 +1586,7 @@ test("S8-1 Home names the profile in use and shows four profile cards with their
     for key, pair in pairs(want) do
         local card = byKey(f, "profile:" .. key)
         local good = card ~= nil and card._text == pair[1] and card.note ~= nil and card.note._text:find(pair[2], 1, true) ~= nil
-            and card._width == 328 and card.label._point[1] == "CENTER" and card.label._justifyH == "CENTER" and card.note._justifyH == "CENTER"
+            and card._width == 328 and card.label._point[1] == "CENTER" and card.note._justifyH == "CENTER"
         if not good then bad[#bad + 1] = key end
     end
     ok = ok and #bad == 0 and byKey(f, "profile:everyday").skinState.selected == true and byKey(f, "profile:crowded").skinState.selected == false
@@ -1799,10 +1796,10 @@ test("P-RUN-3 while a test runs the rocker's names are in the disabled colour; a
     s.open("test")
     local f = window()
     local dr = e.ns.skin.color("textDisabled")
-    local greyed = byKey(f, "rocker:everyday").label._textColor[1] == dr and byKey(f, "rocker:crowded").label._textColor[1] == dr
+    local greyed = byKey(f, "rocker:everyday").bar.shown == false and H.labelColor(byKey(f, "rocker:crowded"))[1] == dr
     running = false
     s.open("test")
-    local back = byKey(f, "rocker:everyday").label._textColor[1] ~= dr and byKey(f, "rocker:crowded").label._textColor[1] ~= dr
+    local back = byKey(f, "rocker:everyday").bar.shown and H.labelColor(byKey(f, "rocker:crowded"))[1] ~= dr
         and isColour(halfFill(f, "rocker:everyday"), e, "profileEveryday")
     return greyed and back, tostring(greyed) .. tostring(back)
 end)
@@ -2031,7 +2028,7 @@ test("S6-0 the model gives each level its short label and each row its matters w
         tostring(shadows.mattersWords) .. tostring(shadows.levels[1].short)
 end)
 
-test("S6-1 the window is flat and 860 by 560, with the header, eight page rows and no scroll frame", function()
+test("S6-1 the window is 860 by 560, with the header, eight page rows and no scroll frame", function()
     local e, s = bootWith(fullEntry())
     s.open("everyday")
     local f = window()
@@ -2042,7 +2039,7 @@ test("S6-1 the window is flat and 860 by 560, with the header, eight page rows a
         local b = byKey(f, "page:" .. page.key)
         rows[#rows + 1] = b and b._text or "?"
     end
-    return f ~= nil and f.name == "ForeverSettingsSettings" and f.template == nil and f._width == 860 and f._height == 560
+    return f ~= nil and f.name == "ForeverSettingsSettings" and f._width == 860 and f._height == 560
         and f.titleText._text == "ForeverSettings" and f.close ~= nil and scrolls == 0
         and table.concat(rows, "|") == "Home|Light and shadows|Effects and smoothing|World detail|Picture size|Find my settings|My results|About", table.concat(rows, "|")
 end)
@@ -2068,7 +2065,7 @@ end)
 test("S6-3 Light and shadows draws a card per setting of the page: tick, name, matters words, help, small level buttons with costs, and the lowest and highest words in the tooltip", function()
     local e, s = bootWith(fullEntry())
     local tip
-    GameTooltip = { SetOwner = function() end, SetText = function(_, text) tip = text end, Show = function() end, Hide = function() tip = nil end }
+    GameTooltip = { IsForbidden = function() return false end, SetOwner = function() end, SetText = function(_, text) tip = text end, Show = function() end, Hide = function() tip = nil end }
     s.open("everyday")
     local f = window()
     local shadowsTick, ssaoTick = byKey(f, "keep:graphicsShadowQuality"), byKey(f, "keep:graphicsSSAO")
@@ -2080,7 +2077,7 @@ test("S6-3 Light and shadows draws a card per setting of the page: tick, name, m
         and first._height == 22 and now.skinState.selected == true and first.skinState.selected == false
     local nowText, nowFs = costFor(f, "graphicsShadowQuality", "2")
     local costs = costFor(f, "graphicsShadowQuality", "0") == "+83 fps" and nowText == "now"
-    local lightR, lightG, lightB = e.ns.skin.color("accentLight")
+    local lightR, lightG, lightB = e.ns.skin.color("accent")
     costs = costs and nowFs._textColor[1] == lightR and nowFs._textColor[2] == lightG and nowFs._textColor[3] == lightB
     first.scripts.OnEnter(first)
     local lowTip = tip == "0 (lowest)"
@@ -2173,7 +2170,7 @@ test("S6-5 every page fits inside the page area with a 9-pixel wrap and a long n
     return fits and clear, tostring(#buttons) .. " " .. tostring(8 + lowest) .. " < " .. tostring(summaryTop)
 end)
 
-test("S6-6 every button label is centred both ways on one line at its width; the page rows keep theirs at the left", function()
+test("S6-6 every button label fits its button on one line; the page rows keep theirs at the left", function()
     local bad = {}
     local count = 0
     local function check(f)
@@ -2183,8 +2180,7 @@ test("S6-6 every button label is centred both ways on one line at its width; the
             if b.navItem then
                 if not (label._justifyH == "LEFT" and label._justifyV == "MIDDLE") then bad[#bad + 1] = "nav:" .. tostring(b._text) end
             else
-                if not (label._point and label._point[1] == "CENTER" and label._justifyH == "CENTER" and label._justifyV == "MIDDLE"
-                    and label._wordWrap == false) then bad[#bad + 1] = "centre:" .. tostring(b._text) end
+                if not (label._wordWrap == false and label._width == b._width - 8) then bad[#bad + 1] = "line:" .. tostring(b._text) end
                 if #(b._text or "") * 6.5 > b._width - 8 then bad[#bad + 1] = "wide:" .. tostring(b._text) end
             end
         end
@@ -2236,7 +2232,7 @@ test("S6-9 with Maximum in use the notices stand as one banner, then the read-on
     local one = banner ~= nil and banner._text:find(COMBAT_TEXT, 1, true) ~= nil
     local ok = one and line ~= nil and every ~= nil and crowd ~= nil and card ~= nil
         and top(line) > top(banner) and top(every) > top(line) and top(crowd) == top(every)
-        and every._point[4] == 0 and crowd._point[4] == 112 + 8 and top(card) >= top(every) + 24 + 8
+        and every._point[4] == 0 and crowd._point[4] == 112 + 8 and top(card) + 3 >= top(every) + 24 + 8       -- the tick's picture has a margin of 3
     return ok, tostring(one) .. " " .. tostring(line and top(line)) .. " " .. tostring(every and top(every)) .. " " .. tostring(card and top(card))
 end)
 
@@ -2521,6 +2517,61 @@ test("SW-2 with Advanced off the kept Advanced values still apply, and Home says
     s.open("home")
     return CVARS.sunshafts == "2" and hasText(window(), "2 Advanced settings are kept. Turn on Advanced in the title bar to see them."),
         tostring(CVARS.sunshafts)
+end)
+
+-- The look: its own check box on About, stored for the next login, and nothing else writes it.
+test("TM-1 About has the box Match ElvUI or EllesmereUI, ticked at first; a click keeps the choice and the note says to reload", function()
+    local e, s = boot()
+    s.open("about")
+    local f = window()
+    local box = byKey(f, "about:match")
+    local first = box ~= nil and box:GetChecked() == true and hasText(f, "Match ElvUI or EllesmereUI") and hasText(f, "Type /reload to see the change.")
+        and e.ns.ui.state().theme == nil
+    OUT, SETLOG = {}, {}
+    box:Click()
+    local off = box:GetChecked() == false and e.ns.ui.state().theme == "own"
+    s.open("home")
+    local gone = byKey(f, "about:match") == nil and not hasText(f, "Match ElvUI or EllesmereUI")
+    s.open("about")
+    local kept = byKey(f, "about:match"):GetChecked() == false
+    box:Click()
+    return first and off and gone and kept and box:GetChecked() == true and e.ns.ui.state().theme == "auto" and #OUT == 0 and #SETLOG == 0,
+        tostring(first) .. tostring(off) .. tostring(gone) .. tostring(kept)
+end)
+
+test("TM-2 no other control in the window changes the saved look, and the choice can be made in combat", function()
+    local e, s = bootWith(fullEntry())
+    e.ns.ui.state().theme = "own"
+    for _, page in ipairs(s.PAGES) do
+        s.open(page.key)
+        local keys = {}
+        walk(window(), function(frame)
+            local key = (frame.kind == "Button" or frame.kind == "CheckButton") and frame.key
+            -- the ones that start a benchmark, and the report (the fixture has no numbers for one)
+            local test = key and (key:find("^run:") or key:find("^test:") or key == "adv:report")
+            if key and key ~= "about:match" and not test then keys[#keys + 1] = frame end
+        end)
+        for _, b in ipairs(keys) do b:Click() end
+    end
+    local kept = e.ns.ui.state().theme == "own"
+    COMBAT = true
+    s.open("about")
+    byKey(window(), "about:match"):Click()
+    COMBAT = false
+    return kept and e.ns.ui.state().theme == "auto", tostring(kept) .. tostring(e.ns.ui.state().theme)
+end)
+
+test("TM-3 the whole window follows the player's UI while it is open: levels, banner, names and the version line", function()
+    local e, s = bootWith(fullEntry(), { active = "maximum", host = "ellesmere" })
+    s.open("light")
+    e.login()
+    local f = window()
+    e.host.accent = { 0.9, 0.1, 0.2 }
+    e.host.changed()
+    local held = byKey(f, "level:graphicsShadowQuality:" .. CVARS.graphicsShadowQuality)
+    local line = fontStringWith(f, READ_ONLY_MAX)
+    return held.bg.shown and held.bg._color[1] == 0.9 and line._textColor[1] == 0.9 and f.titleText._textColor[1] == 0.9
+        and #ERRORS == 0, table.concat(ERRORS, " ")
 end)
 
 -- Light bounce reads back every number to 12 but has four levels (issue 1): the page offers 1 to 4 and nothing else.

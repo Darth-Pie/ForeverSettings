@@ -7,6 +7,7 @@ local function boot(cvars, opts)
     opts = opts or {}
     opts.fresh = true
     local e = H.boot(cvars or { graphicsShadowQuality = "4", graphicsSSAO = "3", RenderScale = "1" }, opts)
+    SKIN = e.ns.skin
     return e, e.ns.results
 end
 local function outText() return table.concat(OUT, " | ") end
@@ -85,8 +86,10 @@ local function countExact(f, text)
     end
     return n
 end
+-- A colour table against a colour's name in Skin.lua (or another table).
 local function sameColor(a, b)
     if not a then return false end
+    if type(b) == "string" then b = { SKIN.color(b) } end
     for i = 1, 4 do
         if math.abs(a[i] - b[i]) > 1e-9 then return false end
     end
@@ -602,7 +605,7 @@ test("RW-33 the list has a row per setting in order of swing, a dot on the ones 
         rows("graphicsSSAO", 4.0, { { "2", 0, current = true } })), 250)
     local rows3 = rowsOf(f)
     local greyed = rowNames(f) == "Shadow detail|Soft corner shadows" and rows3[2].label._textColor[1] < 0.7
-        and near(rows3[1].label._textColor[1], 0xee / 255) and dotsIn(f) == 1
+        and near(rows3[1].label._textColor[1], (e.ns.skin.color("text"))) and dotsIn(f) == 1
     return changed and nochange and greyed, rowNames(f)
 end)
 
@@ -900,7 +903,7 @@ local function unchanged(e, before)
 end
 -- A picked setting's row is drawn in the colour of the profile it will be saved to (its name stays as it is, on one line).
 local function rowPicked(e, row)
-    local c, everyday, crowded = row.label._textColor, e.ns.graph.COLORS.picked, e.ns.graph.COLORS.pickedCrowd
+    local c, everyday, crowded = row.label._textColor, { e.ns.skin.color("profileEveryday") }, { e.ns.skin.color("profileCrowded") }
     return c ~= nil and ((near(c[1], everyday[1]) and near(c[2], everyday[2])) or (near(c[1], crowded[1]) and near(c[2], crowded[2])))
 end
 local function marksOf(f, role)
@@ -979,7 +982,7 @@ test("R-PK-5 a pick on a crowd result is drawn in the Crowded colour", function(
     local f = window()
     pointButtons(f)[1]:Click()
     local picked = marksOf(f, "picked")[1]
-    return picked ~= nil and sameColor(picked.box.fill._color, e.ns.graph.COLORS.pickedCrowd), tostring(picked)
+    return picked ~= nil and sameColor(picked.disc.fill._color, e.ns.graph.COLORS.pickedCrowd), tostring(picked)
 end)
 
 test("R-PK-7 closing the window ends the offer: a pick or a Save that still arrives writes nothing", function()

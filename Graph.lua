@@ -8,16 +8,10 @@ local _, ns = ...
 local graph = {}
 ns.graph = graph
 
--- Colours as RGBA, from the window's palette. They differ from each other because the tests tell the elements apart by them.
-local function paletteColor(name)
-    local r, g, b, a = ns.skin.color(name)
-    return { r, g, b, a }
-end
+-- The colour of each element, by its name in Skin.lua, so a change of the player's UI recolours a graph already drawn.
 graph.COLORS = {
-    grid = paletteColor("divider"), axis = paletteColor("border"), line = paletteColor("accentDim"), point = paletteColor("accentLight"),
-    hollow = paletteColor("dim"), ring = paletteColor("bright"), recommended = paletteColor("accent"),
-    picked = paletteColor("profileEveryday"), pickedCrowd = paletteColor("profileCrowded"),
-    label = paletteColor("dim"), level = paletteColor("text"),
+    grid = "grid", axis = "axis", line = "accentDim", point = "text", hollow = "dim", ring = "text", recommended = "accent",
+    picked = "profileEveryday", pickedCrowd = "profileCrowded", label = "dim", level = "text",
 }
 local COLORS = graph.COLORS
 
@@ -87,12 +81,12 @@ local function tooltipLines(entry, p)
     return entry.name .. ": " .. p.text, second
 end
 
--- A round mark (spec M4): a small frame holding a rounded box, `size` pixels, drawn from the corner pictures. Its role
--- (point, recommended, picked, hollow, ring) is set at each draw.
-local function newMark(parent, size, radius)
+-- A round mark (spec M4): a small frame holding a disc, `size` pixels. Its role (point, recommended, picked, hollow, ring) is
+-- set at each draw.
+local function newMark(parent, size)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(size, size)
-    f.box = ns.skin.box(f, radius, "fill", "fill")
+    f.disc = ns.skin.disc(f, size / 2)
     return f
 end
 
@@ -101,14 +95,10 @@ end
 -- "crowded") is the colour of a picked point. g:clear() hides it all.
 function graph.new(parent)
     local g = {}
-    local dots = newPool(function() return newMark(parent, POINT, ns.skin.RADIUS.control) end)
-    local rings = newPool(function() return newMark(parent, RING, ns.skin.RADIUS.window) end)
+    local dots = newPool(function() return newMark(parent, POINT) end)
+    local rings = newPool(function() return newMark(parent, RING) end)
     local textures = newPool(function() return parent:CreateTexture(nil, "ARTWORK") end)
-    local strings = newPool(function()
-        local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fs:SetJustifyH("LEFT")
-        return fs
-    end)
+    local strings = newPool(function() return ns.skin.text(parent, "small", "text") end)
     local buttons = newPool(function()
         local b = CreateFrame("Button", nil, parent)
         b:SetSize(HIT, HIT)
@@ -121,7 +111,7 @@ function graph.new(parent)
 
     local function box(color, x, y, w, h)
         local tex = take(textures)
-        tex:SetColorTexture(color[1], color[2], color[3], color[4])
+        ns.skin.paint(tex, color)
         tex:ClearAllPoints()
         tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
         tex:SetSize(w, h)
@@ -133,10 +123,8 @@ function graph.new(parent)
         local size = pool == rings and RING or POINT
         m:ClearAllPoints()
         m:SetPoint("TOPLEFT", parent, "TOPLEFT", cx - size / 2, -(cy - size / 2))
-        local f = fillColor or { 0, 0, 0, 0 }
-        m.box.fill:SetColorTexture(f[1], f[2], f[3], fillColor and f[4] or 0)
-        local e = edgeColor or fillColor
-        m.box.edge:SetColorTexture(e[1], e[2], e[3], e[4])
+        ns.skin.paint(m.disc.fill, fillColor or "clear")
+        ns.skin.paint(m.disc.edge, edgeColor or fillColor)
     end
     local function say(text, x, y, width, color)
         local fs = take(strings)
@@ -145,8 +133,7 @@ function graph.new(parent)
         fs:SetText(text)
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-        local c = color or COLORS.level
-        fs:SetTextColor(c[1], c[2], c[3], c[4])
+        ns.skin.setColor(fs, color or COLORS.level)
     end
     -- A tag over a point: wide enough for its words, centred on the point, and kept inside the graph's rectangle.
     local TAG_WIDTH = { ["now"] = 50, ["recommended"] = 110, ["your pick"] = 90, ["now, your pick"] = 120 }
@@ -161,7 +148,7 @@ function graph.new(parent)
             local ok, line = pcall(take, segments)
             if ok then
                 line:SetThickness(2)
-                line:SetColorTexture(COLORS.line[1], COLORS.line[2], COLORS.line[3], COLORS.line[4])
+                ns.skin.paint(line, COLORS.line)
                 line:SetStartPoint("TOPLEFT", parent, x1, -y1)
                 line:SetEndPoint("TOPLEFT", parent, x2, -y2)
                 return
@@ -223,12 +210,13 @@ function graph.new(parent)
                 button:SetPoint("TOPLEFT", parent, "TOPLEFT", item.x - HIT / 2, -(item.y - HIT / 2))
                 local first, second = tooltipLines(entry, p)
                 button:SetScript("OnEnter", function(self)
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:AddLine(first)
-                    GameTooltip:AddLine(second)
-                    GameTooltip:Show()
+                    local tip = ns.skin.tooltip(self, "ANCHOR_RIGHT")
+                    if not tip then return end
+                    tip:AddLine(first)
+                    tip:AddLine(second)
+                    tip:Show()
                 end)
-                button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                button:SetScript("OnLeave", ns.skin.hideTooltip)
                 -- A click chooses the level only when the caller allows it (not in combat, not during a test).
                 local onPick, value = options.onPick, p.value
                 button:SetScript("OnClick", onPick and function() onPick(value) end or nil)

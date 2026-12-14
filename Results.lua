@@ -34,15 +34,11 @@ local REFUSED = {
     busy = "A test is running; try again afterwards.",
 }
 
-local function paletteColor(name)
-    local r, g, b, a = skin.color(name)
-    return { r, g, b, a }
-end
--- Bar colours, from the window's palette; the tests tell the bars apart by them.
-results.COLORS = { now = paletteColor("dim"), after = paletteColor("accent"), target = paletteColor("warning") }
+-- Bar colours, by their names in Skin.lua.
+results.COLORS = { now = "dim", after = "accent", target = "warning" }
 local COLORS = results.COLORS
-local GOOD = paletteColor("profileEveryday")   -- the colour of the line that says the settings were saved
-local BAD = paletteColor("danger")             -- and of the line that says why they were not
+local GOOD = "profileEveryday"   -- the colour of the line that says the settings were saved
+local BAD = "danger"             -- and of the line that says why they were not
 
 local current                -- {entry, target, result, picks, view, model, verify, extras, selected, notice, saved} while on offer
 local host, parts            -- built on the first draw into the host of My results
@@ -93,7 +89,7 @@ end
 -- A bar of `color`, `width` by `height`, with its top left corner at (x, y).
 local function bar(pool, color, x, y, width, height)
     local tex = take(pool)
-    tex:SetColorTexture(color[1], color[2], color[3], color[4])
+    skin.paint(tex, color)
     tex:ClearAllPoints()
     tex:SetPoint("TOPLEFT", pool.parent, "TOPLEFT", x, -y)
     tex:SetSize(width, height)
@@ -108,17 +104,17 @@ local function makeRow(parent)
     row.skinState = { selected = false }
     row.bg = row:CreateTexture(nil, "BACKGROUND")
     row.bg:SetAllPoints()
-    row.label = skin.text(row, "normal", "bright", LIST_WIDTH - 16)
+    skin.paint(row.bg, "selected")
+    row.label = skin.text(row, "normal", "text", LIST_WIDTH - 16)
     row.label:SetPoint("LEFT", row, "LEFT", 12, 0)
     row.label:SetWordWrap(false)                 -- one line in the 18 pixel row, whatever the name
     row.dot = row:CreateTexture(nil, "ARTWORK")
     row.dot:SetSize(6, 6)
-    row.dot:SetColorTexture(COLORS.target[1], COLORS.target[2], COLORS.target[3], COLORS.target[4])
+    skin.paint(row.dot, COLORS.target)
     row.dot:SetPoint("LEFT", row, "LEFT", 2, 0)
     function row:SetSelected(on)
         self.skinState.selected = on and true or false
-        local r, g, b = skin.color("selected")
-        self.bg:SetColorTexture(r, g, b, on and 1 or 0)
+        if on then self.bg:Show() else self.bg:Hide() end
     end
     row:SetSelected(false)
     row:SetScript("OnClick", function(self) results.select(self.cvar) end)
@@ -148,7 +144,7 @@ local function updateButtons()
         notice = current.notice
     end
     p.notice:SetText(notice)
-    p.notice:SetTextColor(color[1], color[2], color[3])
+    skin.setColor(p.notice, color)
     if notice == "" then p.notice:Hide() else p.notice:Show() end
 end
 
@@ -295,7 +291,7 @@ local function draw()
         -- A picked setting is drawn in the colour of the profile it will be saved to, as its point on the graph.
         row.label:SetText(item.name)
         local profileColor = profileOf(current.result) == "crowded" and "profileCrowded" or "profileEveryday"
-        row.label:SetTextColor(skin.color(item.picked and profileColor or (item.graph and "bright" or "dim")))
+        skin.setColor(row.label, item.picked and profileColor or (item.graph and "text" or "dim"))
         if item.changed then row.dot:Show() else row.dot:Hide() end
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", f, "TOPLEFT", LIST_X, -(panelY + (i - 1) * ROW_HEIGHT))

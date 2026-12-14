@@ -49,6 +49,28 @@ end
 
 local noLines = false       -- set by H.boot (opts.lines = false): a client whose frames have no CreateLine
 
+-- The named parts of the game's templates (Blizzard_SharedXML). A frame whose template has no such part answers nil, as the
+-- client does, where every other capitalised name is a method that does nothing.
+local PART = {}
+for _, part in ipairs({ "Left", "Middle", "Right", "Text", "Bg", "NineSlice", "Inset", "CloseButton", "TitleContainer", "TitleText",
+    "PortraitContainer", "TopTileStreaks", "Track", "Thumb", "Begin", "End", "Cursor" }) do PART[part] = true end
+local TEMPLATES                                     -- template name -> function(frame) adding its parts
+
+-- The calls a font string, an edit box and a button share for their font objects.
+local function addFontCalls(f)
+    function f:SetFontObject(object)
+        assert(type(object) == "table" and object.members, "SetFontObject needs a font object")
+        self._fontObject, self._textColor = object, nil
+    end
+    function f:GetFontObject() return self._fontObject end
+    function f:SetFont(path) return not BADFONTS[path] end
+    function f:SetTextColor(r, g, b, a) self._textColor = { r, g, b, a } end
+    function f:GetTextColor()
+        local c = self._textColor or (self._fontObject and self._fontObject.color) or { 1, 1, 1 }
+        return c[1], c[2], c[3], c[4] or 1
+    end
+end
+
 local function makeFrame(kind, name, parent, template)
     local f = { kind = kind, name = name, parent = parent, template = template, events = {}, scripts = {}, shown = true,
         children = {}, fontStrings = {}, textures = {}, lines = {}, enabled = true, checked = false }
@@ -78,6 +100,24 @@ local function makeFrame(kind, name, parent, template)
     function f:UnregisterEvent(e) self.events[e] = nil end
     function f:SetScript(k, fn) self.scripts[k] = fn end
     function f:GetScript(k) return self.scripts[k] end
+    function f:HookScript(k, fn)
+        local first = self.scripts[k]
+        self.scripts[k] = first and function(...) first(...) fn(...) end or fn
+    end
+    addFontCalls(f)
+    function f:SetNormalFontObject(o) self._normalFont = o end
+    function f:SetHighlightFontObject(o) self._highlightFont = o end
+    function f:SetDisabledFontObject(o) self._disabledFont = o end
+    function f:SetAlpha(a) self._alpha = a end
+    -- How far a scroll frame has been scrolled. Only a move tells OnVerticalScroll; a test gives it a range and a height.
+    function f:SetVerticalScroll(v)
+        if v == self:GetVerticalScroll() then return end
+        self._scroll = v
+        if self.scripts.OnVerticalScroll then self.scripts.OnVerticalScroll(self, v) end
+    end
+    function f:GetVerticalScroll() return self._scroll or 0 end
+    function f:GetVerticalScrollRange() return self._range or 0 end
+    function f:GetHeight() return self._height or 0 end
     -- Showing and hiding run OnShow and OnHide on a real change of state, after it, as the client does.
     function f:Show()
         local was = self.shown
@@ -92,7 +132,10 @@ local function makeFrame(kind, name, parent, template)
     function f:IsShown() return self.shown end
     function f:SetPoint(...) self._point = { ... } end
     function f:SetSize(w, h) self._width, self._height = w, h end
-    function f:SetText(text) self._text = text end
+    function f:SetText(text)
+        self._text = text
+        if self.Text then self.Text:SetText(text) end
+    end
     function f:GetText() return self._text end
     function f:SetEnabled(on) self.enabled = on and true or false end
     function f:IsEnabled() return self.enabled end
@@ -135,7 +178,7 @@ local function makeFrame(kind, name, parent, template)
         function fs:SetJustifyH(h) self._justifyH = h end
         function fs:SetJustifyV(v) self._justifyV = v end
         function fs:SetWordWrap(on) self._wordWrap = on end
-        function fs:SetTextColor(r, g, b, a) self._textColor = { r, g, b, a } end
+        addFontCalls(fs)
         -- The client's answer for how tall the text is once wrapped; a test sets STRINGHEIGHT(fs) to simulate it, else the
         -- answer is not a number and the addon falls back to a count of lines.
         function fs:GetStringHeight()
@@ -158,6 +201,7 @@ local function makeFrame(kind, name, parent, template)
         function tex:SetTexture(path) self._texture = path end
         function tex:SetTexCoord(l, r, t, b) self._texCoord = { l, r, t, b } end
         function tex:SetVertexColor(r, g, b, a) self._vertex = { r, g, b, a } end
+        function tex:SetAlpha(a) self._alpha = a end
         function tex:SetWidth(w) self._width = w end
         function tex:SetHeight(h) self._height = h end
         function tex:SetSize(w, h) self._width, self._height = w, h end
@@ -179,10 +223,158 @@ local function makeFrame(kind, name, parent, template)
     end
     -- Any other capitalised method (SetSize, SetMovable ...) does nothing and can be chained.
     setmetatable(f, { __index = function(_, k)
-        if type(k) == "string" and k:match("^%u") then return function() return H.noop end end
+        if type(k) == "string" and k:match("^%u") and not PART[k] then return function() return H.noop end end
     end })
     frames[#frames + 1] = f
+    if template then assert(TEMPLATES[template], "no such template: " .. tostring(template))(f) end
     return f
+end
+
+-- The colour a button's label shows now: its disabled font's while it is off, else its normal one's.
+function H.labelColor(b)
+    local font = b.enabled and b._normalFont or b._disabledFont
+    return font and font.color
+end
+
+-- MinimalScrollBar (Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua) keeps how far it is (0 to 1) and how much is in sight, and
+-- hides itself while everything is, once told to.
+local function between(v) return math.max(0, math.min(1, v)) end
+local function moveBar(bar, pct)
+    bar.pct = between(pct)
+    for _, fn in ipairs(bar.callbacks) do fn(bar.pct) end
+end
+local function scrollBarParts(bar)
+    bar.pct, bar.extent, bar.step, bar.callbacks = 0, 0, 0, {}
+    function bar:SetHideIfUnscrollable(on) self.hides = on end
+    function bar:SetVisibleExtentPercentage(v)
+        self.extent = between(v)
+        local scrolls = self.extent > 0 and self.extent < 1
+        if self.hides then if scrolls then self:Show() else self:Hide() end end
+    end
+    function bar:ScrollStepInDirection(direction) moveBar(self, self.pct + direction * self.step) end
+    bar.Track = makeFrame("Frame", nil, bar)
+    bar.Track.Thumb = makeFrame("Frame", nil, bar.Track)
+    for _, owner in ipairs({ bar.Track, bar.Track.Thumb }) do
+        owner.Begin, owner.Middle, owner.End = owner:CreateTexture(), owner:CreateTexture(), owner:CreateTexture()
+    end
+end
+local function threeSlice(f) f.Left, f.Middle, f.Right = f:CreateTexture(), f:CreateTexture(), f:CreateTexture() end
+local function inset(f) f.Bg, f.NineSlice = f:CreateTexture(), makeFrame("Frame", nil, f) end
+TEMPLATES = {
+    ButtonFrameTemplate = function(f)
+        inset(f)
+        f.TopTileStreaks, f.PortraitContainer = f:CreateTexture(), makeFrame("Frame", nil, f)
+        f.TitleContainer = makeFrame("Frame", nil, f)
+        f.TitleContainer.TitleText = f.TitleContainer:CreateFontString()
+        f.CloseButton = makeFrame("Button", nil, f)
+        f.Inset = makeFrame("Frame", nil, f)
+        inset(f.Inset)
+    end,
+    UIPanelButtonTemplate = function(f)
+        threeSlice(f)
+        f.Text = f:CreateFontString()
+    end,
+    UICheckButtonTemplate = function(f)
+        f.Text = f:CreateFontString()
+        f._checkedTexture = f:CreateTexture()
+    end,
+    MinimalScrollBar = scrollBarParts,
+    UIDropDownMenuTemplate = function() end,
+}
+
+-- What Theme.lua asks of the client: font objects for each alphabet, hooks, and ScrollUtil. BADFONTS[path] = true is a font
+-- file the client cannot load.
+local FONTS = { roman = 12, russian = 12, korean = 12, simplifiedchinese = 15, traditionalchinese = 13 }
+local Font = {}
+Font.__index = Font
+function Font:GetFontObjectForAlphabet(alphabet)
+    local m = self.members[alphabet]
+    return { GetFont = function() return m.file, m.height, m.flags end }
+end
+function Font:SetTextColor(r, g, b) self.color = { r, g, b } end
+local function installLooks()
+    local function gameFont()
+        local members = {}
+        for alphabet, height in pairs(FONTS) do members[alphabet] = { file = "game-" .. alphabet, height = height, flags = "" } end
+        return setmetatable({ members = members, color = { 1, 1, 1 } }, Font)
+    end
+    _G.BADFONTS = {}
+    _G.GameFontHighlight, _G.GameFontHighlightSmall, _G.GameFontHighlightLarge = gameFont(), gameFont(), gameFont()
+    local names = {}
+    _G.CreateFontFamily = function(name, members)
+        assert(not names[name], "a second font family named " .. name)
+        names[name] = true
+        local byAlphabet = {}
+        for _, m in ipairs(members) do byAlphabet[m.alphabet] = { file = m.file, height = m.height, flags = m.flags } end
+        return setmetatable({ members = byAlphabet, color = { 1, 1, 1 } }, Font)
+    end
+    _G.hooksecurefunc = function(owner, name, fn)
+        local original = assert(owner[name], name)
+        owner[name] = function(...)
+            original(...)
+            fn(...)
+        end
+    end
+    _G.unpack = _G.unpack or table.unpack
+    _G.geterrorhandler = function() return function(err) ERRORS[#ERRORS + 1] = tostring(err) end end
+    _G.ERRORS = {}
+    _G.ButtonFrameTemplate_HidePortrait = function() end
+    _G.ButtonFrameTemplate_HideButtonBar = function() end
+    -- Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua: the bar and the frame move each other.
+    _G.ScrollUtil = { InitScrollFrameWithScrollBar = function(scroll, bar)
+        local function echo(self, offset)
+            local range = self:GetVerticalScrollRange()
+            moveBar(bar, range > 0 and offset / range or 0)
+        end
+        scroll:SetScript("OnVerticalScroll", echo)
+        function scroll:SetPanExtent(v) self.pan = v end
+        scroll:SetScript("OnScrollRangeChanged", function(self, _, range)
+            self._range = range
+            echo(self, self:GetVerticalScroll())
+            bar.step = range > 0 and between(self.pan / range) or 0
+            bar:SetVisibleExtentPercentage(self:GetHeight() > 0 and self:GetHeight() / (range + self:GetHeight()) or 0)
+        end)
+        scroll:SetScript("OnMouseWheel", function(_, delta) bar:ScrollStepInDirection(-delta) end)
+        bar.callbacks[#bar.callbacks + 1] = function(pct) scroll:SetVerticalScroll(pct * scroll:GetVerticalScrollRange()) end
+    end }
+end
+
+-- The player's UI, to install between two boots (opts.host). Each records what it was asked to paint in .calls as { name, object }.
+local function recorder(calls, name) return function(object) calls[#calls + 1] = { name, object } end end
+
+-- EllesmereUI's published skinning calls. It hands them over at its own PLAYER_LOGIN, so e.login() does it here.
+function H.ellesmere()
+    local host = { calls = {}, font = "eui.ttf", accent = { 0, 0.8, 0.6 }, looks = {} }
+    local S = {}
+    for _, name in ipairs({ "Shell", "Panel", "Inset", "Button", "EditBox", "Checkbox", "ScrollBar", "CloseButton" }) do
+        S[name] = recorder(host.calls, name)
+    end
+    function S.GetAccentColor() return host.accent[1], host.accent[2], host.accent[3] end
+    function S.GetPanelColor() return 0.07, 0.07, 0.07, 1 end
+    function S.GetFont() return host.font, "OUTLINE" end
+    function S.OnLooksChanged(fn) host.looks[#host.looks + 1] = fn end
+    function host.changed() for _, fn in ipairs(host.looks) do fn() end end
+    _G.EllesmereUI = { RegisterSkin = function(name, fn)
+        assert(name == "ForeverSettings", "register under the addon's folder name")
+        host.handOver = function() fn(S) end
+    end }
+    return host
+end
+
+-- ElvUI's calls as openly licensed addons use them.
+function H.elvui()
+    local host = { calls = {} }
+    local S = {}
+    for _, name in ipairs({ "HandlePortraitFrame", "HandleFrame", "HandleButton", "HandleCloseButton", "HandleEditBox",
+        "HandleCheckBox", "HandleTrimScrollBar" }) do
+        S[name] = function(_, object) host.calls[#host.calls + 1] = { name, object } end
+    end
+    host.E = { media = { normFont = "elv.ttf", rgbvaluecolor = { 0.1, 0.5, 0.8 }, bordercolor = { 0, 0, 0 },
+        backdropcolor = { 0.1, 0.1, 0.1 }, backdropfadecolor = { 0.06, 0.06, 0.06, 0.8 } } }
+    function host.E:GetModule(name) if name == "Skins" then return S end end
+    function host.E:UpdateMedia() end
+    _G.ElvUI = { host.E }
+    return host
 end
 
 H.noop = setmetatable({}, { __index = function(_, k)
@@ -204,7 +396,8 @@ end
 -- opts.nounitspeed    leave GetUnitSpeed undefined
 -- opts.console        "new" (default), "legacy" or "none": which console-list function the client has
 -- opts.noDefault      GetCVarDefault raises for every name (a client with no default to give)
--- opts.skin           false: do not load Skin.lua (default: load it when it exists)
+-- opts.skin           false: do not load Theme.lua and Skin.lua (default: load them when they exist)
+-- opts.host           "ellesmere" or "elvui": that UI is installed too; env.host is its stand-in (H.ellesmere, H.elvui)
 -- opts.profiles       false: do not load Profiles.lua (default: load it when it exists)
 -- opts.guide          false: do not load Guide.lua (default: load it when it exists)
 -- opts.recommend      false: do not load Recommend.lua (default: load it when it exists)
@@ -320,13 +513,17 @@ function H.boot(cvars, opts)
     _G.tremove = table.remove
     _G.CURSOR = { 1000, 800 }
     _G.GetCursorPosition = function() return CURSOR[1], CURSOR[2] end
-    _G.ChatFontNormal = {}
-    _G.GameTooltip = { lines = {}, shown = false }
-    function GameTooltip:SetOwner(owner) self.owner = owner; self.lines = {} end
+    installLooks()
+    _G.EllesmereUI, _G.ElvUI = nil, nil
+    local host = opts.host and H[opts.host]()
+    -- A forbidden tooltip raises at any call but IsForbidden, as the client's does.
+    _G.GameTooltip = { lines = {}, shown = false, forbidden = false }
+    function GameTooltip:IsForbidden() return self.forbidden end
+    function GameTooltip:SetOwner(owner) assert(not self.forbidden, "forbidden"); self.owner = owner; self.lines = {} end
     function GameTooltip:AddLine(text) self.lines[#self.lines + 1] = text end
     function GameTooltip:SetText(text) self.lines = { text } end
     function GameTooltip:Show() self.shown = true end
-    function GameTooltip:Hide() self.shown = false end
+    function GameTooltip:Hide() assert(not self.forbidden, "forbidden"); self.shown = false end
     _G.MENUCALLS = { items = {}, levels = {} }
     _G.MenuUtil, _G.UIDropDownMenu_Initialize, _G.ToggleDropDownMenu = nil, nil, nil
     _G.UIDropDownMenu_CreateInfo, _G.UIDropDownMenu_AddButton, _G.UIDropDownMenu_AddSeparator = nil, nil, nil
@@ -400,6 +597,9 @@ function H.boot(cvars, opts)
     if opts.ui ~= false and UI_SRC and UI_SRC ~= "" then
         assert(load(UI_SRC, "=UI.lua"))("ForeverSettings", ns)
     end
+    if opts.skin ~= false and THEME_SRC and THEME_SRC ~= "" then
+        assert(load(THEME_SRC, "=Theme.lua"))("ForeverSettings", ns)
+    end
     if opts.skin ~= false and SKIN_SRC and SKIN_SRC ~= "" then
         assert(load(SKIN_SRC, "=Skin.lua"))("ForeverSettings", ns)
     end
@@ -416,7 +616,7 @@ function H.boot(cvars, opts)
         assert(load(RESULTS_SRC, "=Results.lua"))("ForeverSettings", ns)
     end
 
-    local env = { ns = ns }
+    local env = { ns = ns, host = host }
     function env.fire(e, ...)
         for _, f in ipairs(snapshotFrames()) do
             local fn = f.scripts.OnEvent
@@ -424,6 +624,12 @@ function H.boot(cvars, opts)
         end
     end
     function env.slash(m) SlashCmdList.FOREVERSETTINGS(m) end
+    -- The end of a login: the host UI hands its calls over, and the look is decided a frame later.
+    function env.login()
+        if host and host.handOver then host.handOver() end
+        env.fire("PLAYER_LOGIN")
+        tick(0.01)
+    end
     -- Calls every shown frame's OnUpdate with dt = costFn(CVARS) until `seconds` of frame time has passed.
     function env.pump(seconds, costFn)
         local t, n = 0, 0

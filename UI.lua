@@ -13,7 +13,8 @@ local REPORT_NAME = "ForeverSettingsReport"
 
 -- saved state ----------------------------------------------------------------------------------------
 
--- The UI's part of the saved variables: {angle, hidden, autoReport}. nil before they have loaded.
+-- The UI's part of the saved variables: {angle, hidden, autoReport, theme}; theme is "own" when the windows keep the addon's own
+-- look beside ElvUI or EllesmereUI, else "auto" or nil. nil before they have loaded.
 function ui.state()
     local db = ns.db()
     if not db then return nil end
@@ -307,8 +308,8 @@ end
 local reportFrame, reportBox, reportScroll
 local REPORT_WIDTH, REPORT_HEIGHT = 640, 460
 
--- The report window has the flat look of My settings (Skin.lua, loaded after this file, so it is reached when the window is first
--- opened): the same window and a flat scroll area holding the text.
+-- The report window is made of the same parts as My settings (Skin.lua, loaded after this file, so it is reached when the window
+-- is first opened): the window and a scroll area holding the text.
 local function ensureReport()
     if reportFrame then return end
     local skin = ns.skin
@@ -317,8 +318,7 @@ local function ensureReport()
     local scroll = skin.scroll(f.page)
     local box = CreateFrame("EditBox", nil, scroll)
     box:SetMultiLine(true)
-    box:SetFontObject(ChatFontNormal)
-    box:SetTextColor(skin.color("text"))
+    ns.Theme.Text(box, "body")
     box:SetWidth(REPORT_WIDTH - 2 - 12 - 22)
     box:SetAutoFocus(false)
     box:SetScript("OnEscapePressed", function() f:Hide() end)
@@ -334,7 +334,7 @@ function ui.showReport(entry)
     end
     ensureReport()
     reportBox:SetText(table.concat(ns.bench.report(entry), "\n"))
-    reportScroll.moveTo(0)
+    reportScroll:SetVerticalScroll(0)
     reportFrame:Show()
     reportFrame:Raise()
 end
@@ -375,14 +375,15 @@ local function showTooltip(self)
         for _ in pairs(db.want) do forced = forced + 1 end
     end
     local p = ns.bench and ns.bench.progress()
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("ForeverSettings")
+    local tip = ns.skin.tooltip(self, "ANCHOR_LEFT")
+    if not tip then return end
+    tip:AddLine("ForeverSettings")
     local key = ns.profiles and ns.profiles.active() or "original"
-    GameTooltip:AddLine("Profile: " .. ((ns.profiles and ns.profiles.LABEL[key]) or key))
-    GameTooltip:AddLine(p and string.format("test running: step %d of %d (%s)", p.done, p.total,
+    tip:AddLine("Profile: " .. ((ns.profiles and ns.profiles.LABEL[key]) or key))
+    tip:AddLine(p and string.format("test running: step %d of %d (%s)", p.done, p.total,
         ns.names and ns.names.progress(p) or tostring(p.label)) or "no test running")
-    GameTooltip:AddLine(string.format("Keeping %d setting%s for you", forced, forced == 1 and "" or "s"))
-    GameTooltip:Show()
+    tip:AddLine(string.format("Keeping %d setting%s for you", forced, forced == 1 and "" or "s"))
+    tip:Show()
 end
 
 local function createButton()
@@ -405,7 +406,7 @@ local function createButton()
     button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onDragUpdate) end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     button:SetScript("OnEnter", showTooltip)
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:SetScript("OnLeave", ns.skin.hideTooltip)
     positionButton()
     local st = ui.state()
     if st and st.hidden then button:Hide() end
@@ -436,5 +437,8 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGIN" then createButton() end
+    if event ~= "PLAYER_LOGIN" then return end
+    local st = ui.state()
+    ns.Theme.Start(st and st.theme or "auto")
+    createButton()
 end)

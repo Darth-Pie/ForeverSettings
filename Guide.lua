@@ -583,9 +583,9 @@ local function build(into)
     local p = { width = width, buttons = {}, targets = {}, modes = {} }
     p.title = skin.text(into, "large", "accent", width)
     p.banner = skin.text(into, "normal", "danger", width)
-    p.progress = skin.text(into, "normal", "accentLight", width)
+    p.progress = skin.text(into, "normal", "accent", width)
     p.body = skin.text(into, "normal", "text", width)
-    p.prompt = skin.text(into, "normal", "bright", width)
+    p.prompt = skin.text(into, "normal", "text", width)
     for i, n in ipairs(ns.recommend and ns.recommend.TARGETS or {}) do
         local button = skin.button(into, tostring(n), TARGET_W, ROW_H)
         button.key = "target:" .. n
@@ -601,7 +601,7 @@ local function build(into)
     p.box = skin.check(into)
     p.box:SetScript("OnClick", function(self) guide.setTicked(self:GetChecked() and true or false) end)
     p.boxLabel = skin.text(into, "normal", "text", width - 28)
-    p.boxLabel:SetPoint("LEFT", p.box, "RIGHT", 8, 0)
+    p.boxLabel:SetPoint("LEFT", p.box, "RIGHT", 5, 0)
     for i = 1, 2 do
         local button = skin.button(into, "", BUTTON_W, BUTTON_H)
         button:SetScript("OnClick", clicked)
@@ -670,8 +670,7 @@ function guide.renderPage(into)
         for _, button in ipairs(p.modes) do button:Hide() end
     end
     if view.checkbox then
-        p.box:ClearAllPoints()
-        p.box:SetPoint("TOPLEFT", into, "TOPLEFT", 0, -y)
+        p.box:PlaceAt(into, 0, y)
         p.box:SetChecked(view.checkbox.checked)
         p.box:Show()
         p.boxLabel:SetText(view.checkbox.text)

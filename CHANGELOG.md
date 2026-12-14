@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0
+
+ForeverSettings matches your UI.
+
+- With **ElvUI** or **EllesmereUI**, the windows take that UI's look, accent color and font, and follow along when you change them. The graphs on My results follow the colors too.
+- Without either one, ForeverSettings has a new dark green look.
+- New on the **About** page of My settings: "Match ElvUI or EllesmereUI". Untick it to keep the addon's own look. It takes effect after a `/reload`.
+- The windows, buttons, check boxes and scroll bars are now the game's own, so they behave as they do elsewhere. The level in use is marked with a tint and a line under it.
+- The profile colors, your saved settings and the commands are unchanged.
+
 ## 0.11.2
 
 - **A picture size the game won't take is said once, in plain words.** Since its 13 November 2026 update Forever holds picture sharpness at 100%. A profile that keeps a larger size used to print `game kept RenderScale at 1 (wanted 1.25)` at every loading screen. Now one line says the game is holding 100% and that your saved size stays saved and comes back by itself when the game takes it again. `/fset size` and the Picture size page say the same.

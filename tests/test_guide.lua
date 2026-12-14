@@ -613,16 +613,11 @@ test("G6-4 while Running the progress is redrawn every 0.5 s of frame time and n
     return early and hasText(f, "Now testing: Shadows") and hasText(f, "Step 2 of about 9"), shownText(f)
 end)
 
-test("G6-5 a client without the window templates still gets a usable window", function()
+test("G6-5 the whole test can be run with clicks on the window", function()
     local e, g, b = newRun()
-    local real = _G.CreateFrame
-    _G.CreateFrame = function(kind, name, parent, template)
-        if template then error("no template " .. tostring(template)) end
-        return real(kind, name, parent)
-    end
     e.slash("bench")
     local f = guideFrame()
-    if not f then _G.CreateFrame = real; return false, "no frame: " .. outText() end
+    if not f then return false, "no frame: " .. outText() end
     local box, start = boxOf(f), findButton(f, "Start")
     local usable = f:IsShown() and box ~= nil and start ~= nil and start:IsEnabled() == false
     if box then box:Click() end
@@ -631,7 +626,6 @@ test("G6-5 a client without the window templates still gets a usable window", fu
     local running = g.state().view == "running" and b.active() == true
     e.pump(60, runCost)
     local view = g.state().view
-    _G.CreateFrame = real
     return usable and ticked and running and view == "done", outText()
 end)
 
@@ -1588,19 +1582,18 @@ local function pageButton(w, key)
     return found
 end
 
-test("GP-1 the page is drawn from the flat widgets: no stock template, skin buttons for the targets, modes and actions, a skin tick box", function()
+test("GP-1 the page is drawn from the skin's widgets: its buttons for the targets, modes and actions, its tick box", function()
     local e, g = newSetup()
     g.open("setup")
     local f = guideFrame()
-    local templated, plain = 0, 0
+    local plain = 0
     for _, c in ipairs(f.children) do
-        if c.template then templated = templated + 1 end
         if c.kind == "Button" and c.shown and c.skinState == nil then plain = plain + 1 end
     end
     local box = boxOf(f)
-    return f ~= nil and f:IsShown() and hubFrame():IsShown() and templated == 0 and plain == 0 and box ~= nil and box.kind == "CheckButton"
+    return f ~= nil and f:IsShown() and hubFrame():IsShown() and plain == 0 and box ~= nil and box.kind == "CheckButton"
         and findButton(f, "165") ~= nil and findButton(f, "Start") ~= nil and findButton(f, "Start")._point[1] == "BOTTOMRIGHT",
-        templated .. " " .. plain
+        tostring(plain)
 end)
 
 test("GP-2 Cancel and Close bring back Find my settings' two test buttons, and the window stays open", function()

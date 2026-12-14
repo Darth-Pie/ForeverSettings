@@ -1,4 +1,4 @@
-// Writes the four corner pictures of the rounded boxes (Skin.lua) as 32 bit TGA files: fill4, ring4, fill8 and ring8.
+// Writes the four corner pictures of the round marks (Skin.lua) as 32 bit TGA files: fill4, ring4, fill8 and ring8.
 // Each picture is the top-left corner of a box drawn at twice the size it is shown at (the other three corners are the same
 // picture flipped by texture coordinates): a quarter disc for a fill, a quarter ring one shown pixel thick for an edge.
 // White with an alpha channel, because the addon tints them. Usage: node make-corners.js <Media folder>

@@ -191,7 +191,7 @@ const MUTATIONS = {
   'applyall-writes-orig': ['ForeverSettings.lua', `            local ok, result = pcall(SetCVar, name, value)`, `            db.orig = db.orig or {}; db.orig[name] = current\n            local ok, result = pcall(SetCVar, name, value)`],
   // Profiles (Task 7)
   'ui-profile-tick-static': ['UI.lua', `            isChecked = function() return ns.profiles ~= nil and ns.profiles.active() == key end,`, `            isChecked = function() return (ctx.profile or "original") == key end,`],
-  'ui-tooltip-profile-off': ['UI.lua', `    GameTooltip:AddLine("Profile: " .. ((ns.profiles and ns.profiles.LABEL[key]) or key))`, `    local _ = key`],
+  'ui-tooltip-profile-off': ['UI.lua', `    tip:AddLine("Profile: " .. ((ns.profiles and ns.profiles.LABEL[key]) or key))`, `    local _ = key`],
   // Profiles (Task 8)
   'history-profile-off': ['Bench.lua', `    entry.profile = entry.profile or (ns.db() and ns.db().active)`, `    local _ = entry`],
   // Profiles (Task 9)
@@ -996,7 +996,7 @@ end
   'graph-draw-margin-top-small': ['Graph.lua', `graph.MARGIN = { left = 44, right = 14, top = 22, bottom = 26 }`, `graph.MARGIN = { left = 44, right = 14, top = 10, bottom = 26 }`],
   'graph-draw-tooltip-unit': ['Graph.lua', `"about %.0f fps if only this setting changes"`, `"about %.0f ms if only this setting changes"`],
   'graph-draw-doubtful-mark-missing': ['Graph.lua', `    if p.doubtful then marks[#marks + 1] = "this reading looks off" end`, `    local _ = marks`],
-  'graph-draw-leave-keeps-tooltip': ['Graph.lua', `                button:SetScript("OnLeave", function() GameTooltip:Hide() end)`, `                button:SetScript("OnLeave", function() end)`],
+  'graph-draw-leave-keeps-tooltip': ['Graph.lua', `button:SetScript("OnLeave", ns.skin.hideTooltip)`, `button:SetScript("OnLeave", function() end)`],
   'graph-draw-leftover-buttons': ['Graph.lua', `        release(buttons)`, `        local _ = buttons`],
   'graph-draw-leftover-lines': ['Graph.lua', `        release(segments)`, `        local _ = segments`],
   'graph-draw-leftover-text': ['Graph.lua', `        release(strings)`, `        local _ = strings`],
@@ -1371,99 +1371,90 @@ end`],
   'probe-default-unguarded': ['ForeverSettings.lua', `okDefault, default = pcall(GetCVarDefault, name) end`, `okDefault, default = true, GetCVarDefault(name) end`],
   'probe-default-no-mark': ['ForeverSettings.lua', `tostring(default) or "?")`, `tostring(default) or "")`],
 
-  // The flat skin (spec 2026-11-02-flat-hub-window-design.md)
-  'skin-palette-accent': ['Skin.lua', `accent = "9a9cff"`, `accent = "9a9cfe"`],
-  'skin-palette-fill-alpha': ['Skin.lua', `local ALPHA = { fill = 0.96 }`, `local ALPHA = { fill = 1 }`],
+  // The skin and the look it takes from the player's UI
+  'skin-warning-value': ['Skin.lua', `warning = { { 1, 0.6, 0.2 } }`, `warning = { { 1, 0.5, 0.2 } }`],
+  'skin-everyday-value': ['Skin.lua', `profileEveryday = { { 0.365, 0.792, 0.647 } }`, `profileEveryday = { { 0.365, 0.792, 0.6 } }`],
+  'skin-crowded-value': ['Skin.lua', `profileCrowded = { { 0.937, 0.624, 0.153 } }`, `profileCrowded = { { 0.937, 0.6, 0.153 } }`],
+  'skin-divider-strength': ['Skin.lua', `divider = { "edge", 0.5 }`, `divider = { "edge" }`],
   'skin-unknown-colour': ['Skin.lua', `    if not c then return nil end`, `    if not c then return 0, 0, 0, 1 end`],
-  'skin-border-missing': ['Skin.lua', `            strip(frame, "BORDER", { "TOPRIGHT", 0, -r }, { "BOTTOMRIGHT", 0, r }, 1, nil),`, `            -- no right edge`],
-  'skin-border-thick': ['Skin.lua', `{ "TOPLEFT", r, 0 }, { "TOPRIGHT", -r, 0 }, nil, 1),`, `{ "TOPLEFT", r, 0 }, { "TOPRIGHT", -r, 0 }, nil, 2),`],
-  'skin-no-fill': ['Skin.lua', `box.fill:SetColorTexture(skin.color(fillName))`, `box.fill:SetColorTexture(skin.color("border"))`],
-  'skin-label-not-centred': ['Skin.lua', `label:SetPoint("CENTER", b, "CENTER", 0, 0)
-    label:SetWidth(width - 8)`, `label:SetPoint("LEFT", b, "LEFT", 4, 0)
-    label:SetWidth(width - 8)`],
-  'skin-justify-h': ['Skin.lua', `    label:SetWidth(width - 8)
-    label:SetJustifyH("CENTER")`, `    label:SetWidth(width - 8)
-    label:SetJustifyH("LEFT")`],
-  'skin-justify-v': ['Skin.lua', `    label:SetJustifyV("MIDDLE")
-    label:SetWordWrap(false)
-    b.label = label`, `    label:SetJustifyV("TOP")
-    label:SetWordWrap(false)
-    b.label = label`],
-  'skin-label-wraps': ['Skin.lua', `    label:SetWordWrap(false)
-    b.label = label`, `    label:SetWordWrap(true)
-    b.label = label`],
-  'skin-label-width': ['Skin.lua', `label:SetWidth(width - 8)`, `label:SetWidth(width)`],
-  'skin-state-hover': ['Skin.lua', `    elseif state.hover then
-        fill = "hover"`, `    elseif state.hover then
-        fill = "pressed"`],
-  'skin-state-pressed': ['Skin.lua', `fill, edge = "pressed", "accent"`, `fill, edge = "pressed", "control"`],
-  'skin-state-selected': ['Skin.lua', `fill, edge, text = "selected", "accent", "bright"`, `fill, edge, text = "selected", "accent", "text"`],
-  'skin-disabled-hover': ['Skin.lua', `    if not b:IsEnabled() then`, `    if false then`],
-  'skin-set-enabled-unpainted': ['Skin.lua', `        setEnabled(self, on)
-        paint(self)`, `        setEnabled(self, on)`],
-  'skin-selected-unpainted': ['Skin.lua', `        self.skinState.selected = on and true or false
-        paint(self)`, `        self.skinState.selected = on and true or false`],
   'skin-close-noop': ['Skin.lua', `f.close:SetScript("OnClick", function() f:Hide() end)`, `f.close:SetScript("OnClick", function() end)`],
   'skin-escape-missing': ['Skin.lua', `    if not listed and name then tinsert(UISpecialFrames, name) end`, `    local _ = listed`],
   'skin-escape-twice': ['Skin.lua', `    if not listed and name then tinsert(UISpecialFrames, name) end`, `    if name then tinsert(UISpecialFrames, name) end`],
   'skin-window-shown': ['Skin.lua', `    f:Hide()
     return f`, `    return f`],
-  'skin-check-size': ['Skin.lua', `box:SetSize(16, 16)`, `box:SetSize(18, 18)`],
+  'skin-title-icon-picture': ['Skin.lua', `f.icon:SetTexture(MEDIA .. "icon.tga")`, `f.icon:SetTexture(MEDIA .. "fill4.tga")`],
+  'skin-title-icon-size': ['Skin.lua', `f.icon:SetSize(20, 20)`, `f.icon:SetSize(24, 24)`],
+  'skin-title-not-after-icon': ['Skin.lua', `f.titleText:SetPoint("LEFT", f.icon, "RIGHT", 8, 0)`, `f.titleText:SetPoint("LEFT", header, "LEFT", 14, 0)`],
+  'skin-label-wraps': ['Skin.lua', `    b.label:SetWordWrap(false)
+`, ``],
+  'skin-label-width': ['Skin.lua', `b.label:SetWidth(width - 8)`, `b.label:SetWidth(width)`],
+  'skin-wash-colour': ['Skin.lua', `skin.paint(b.bg, color, WASH)`, `skin.paint(b.bg, "accent", WASH)`],
+  'skin-wash-solid': ['Skin.lua', `skin.paint(b.bg, color, WASH)`, `skin.paint(b.bg, color)`],
+  'skin-wash-stays': ['Skin.lua', `    showIf(b.bg, color)`, `    b.bg:Show()`],
+  'skin-bar-when-off': ['Skin.lua', `    showIf(b.bar, color and enabled)`, `    showIf(b.bar, color)`],
+  'skin-label-stale': ['Skin.lua', `    if b.labelColor ~= label then`, `    if not b.labelColor then`],
+  'skin-label-off-plain': ['Skin.lua', `color and "dim" or "faint")`, `"dim")`],
+  'skin-label-off-held': ['Skin.lua', `color and "dim" or "faint")`, `"faint")`],
+  'skin-enabled-unpainted': ['Skin.lua', `        setEnabled(self, on)
+        paintButton(self)`, `        setEnabled(self, on)`],
+  'skin-selected-unpainted': ['Skin.lua', `        self.markColor = colorName or "accent"
+        paintButton(self)`, `        self.markColor = colorName or "accent"`],
+  'skin-nav-label-centred': ['Skin.lua', `local label = skin.text(row, "normal", "text", width - 20)`, `local label = skin.text(row, "normal", "text", width - 20) label:SetJustifyH("CENTER")`],
+  'skin-nav-label-point': ['Skin.lua', `label:SetPoint("LEFT", row, "LEFT", 14, 0)`, `label:SetPoint("CENTER", row, "CENTER", 0, 0)`],
+  'skin-nav-bar-never': ['Skin.lua', `    showIf(row.bar, state.selected)`, `    row.bar:Hide()`],
+  'skin-nav-bar-width': ['Skin.lua', `row.bar:SetWidth(2)`, `row.bar:SetWidth(4)`],
+  'skin-nav-selected-text': ['Skin.lua', `fill, text = "selected", "accent"`, `fill, text = "selected", "text"`],
+  'skin-nav-hover': ['Skin.lua', `state.hover and "hover" or nil, "text"`, `nil, "text"`],
+  'skin-nav-pressed': ['Skin.lua', `fill, text = "pressed", "text"`, `fill, text = "hover", "text"`],
+  'skin-nav-disabled-look': ['Skin.lua', `    if not row:IsEnabled() then`, `    if false then`],
+  'skin-nav-enable-repaint': ['Skin.lua', `        setEnabled(self, on)
+        paintRow(self)`, `        setEnabled(self, on)`],
+  'skin-check-size': ['Skin.lua', `local CHECK_SIZE, CHECK_MARGIN = 22, 3`, `local CHECK_SIZE, CHECK_MARGIN = 26, 3`],
+  'skin-check-margin': ['Skin.lua', `x - CHECK_MARGIN, CHECK_MARGIN - y)`, `x, -y)`],
   'skin-slider-range': ['Skin.lua', `slider:SetMinMaxValues(min, max)`, `slider:SetMinMaxValues(min, max - 1)`],
   'skin-slider-step': ['Skin.lua', `slider:SetValueStep(step)`, `slider:SetValueStep(1)`],
   'skin-slider-thumb': ['Skin.lua', `thumb:SetSize(10, 16)`, `thumb:SetSize(12, 16)`],
-  'skin-slider-track': ['Skin.lua', `    track:SetColorTexture(skin.color("control"))`, `    track:SetColorTexture(skin.color("border"))`],
-  'skin-text-colour': ['Skin.lua', `fs:SetTextColor(skin.color(colorName or "text"))`, `fs:SetTextColor(skin.color("text"))`],
+  'skin-slider-track': ['Skin.lua', `skin.paint(track, "axis")`, `skin.paint(track, "text")`],
+  'skin-disc-size': ['Skin.lua', `tex:SetSize(radius, radius)`, `tex:SetSize(radius, radius + 1)`],
+  'skin-disc-anchor': ['Skin.lua', `tex:SetPoint(which, frame, which, 0, 0)`, `tex:SetPoint("TOPLEFT", frame, which, 0, 0)`],
+  'skin-disc-flip-topleft': ['Skin.lua', `TOPLEFT = { 0, 1, 0, 1 }`, `TOPLEFT = { 1, 0, 0, 1 }`],
+  'skin-disc-flip-bottomright': ['Skin.lua', `BOTTOMRIGHT = { 1, 0, 1, 0 }`, `BOTTOMRIGHT = { 1, 0, 0, 1 }`],
+  'skin-disc-picture': ['Skin.lua', `MEDIA, kind, radius)`, `MEDIA, "fill", radius)`],
+  'skin-disc-untinted': ['Skin.lua', `do tex:SetVertexColor(r, g, b, a) end`, `do local _ = tex end`],
+  'skin-dot-size': ['Skin.lua', `dot:SetSize(8, 8)`, `dot:SetSize(10, 10)`],
+  'skin-dot-recolour': ['Skin.lua', `function dot:SetColorName(name) skin.paint(self.fill, name) end`, `function dot:SetColorName() skin.paint(self.fill, colorName) end`],
+  'skin-text-colour': ['Skin.lua', `PALETTE[colorName or "text"][1])
+    fs:SetJustifyH`, `PALETTE["text"][1])
+    fs:SetJustifyH`],
   'skin-text-width': ['Skin.lua', `    if width then fs:SetWidth(width) end`, `    local _ = width`],
-  'skin-template': ['Skin.lua', `local b = CreateFrame("Button", nil, parent)`, `local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")`],
-
-  'skin-nav-label-centred': ['Skin.lua', `label:SetJustifyH("LEFT")`, `label:SetJustifyH("CENTER")`],
-  'skin-nav-label-point': ['Skin.lua', `label:SetPoint("LEFT", row, "LEFT", 14, 0)`, `label:SetPoint("CENTER", row, "CENTER", 0, 0)`],
-  'skin-nav-bar-never': ['Skin.lua', `if state.selected then row.bar:Show() else row.bar:Hide() end`, `row.bar:Hide()`],
-  'skin-nav-fill-normal': ['Skin.lua', `local fillName, alpha, text = "fill", 0, "text"`, `local fillName, alpha, text = "fill", 1, "text"`],
-  'skin-nav-selected-fill': ['Skin.lua', `fillName, alpha, text = "selected", 1, "accentLight"`, `fillName, alpha, text = "hover", 1, "accentLight"`],
-  'skin-nav-selected-text': ['Skin.lua', `fillName, alpha, text = "selected", 1, "accentLight"`, `fillName, alpha, text = "selected", 1, "text"`],
-  'skin-nav-hover': ['Skin.lua', `fillName, alpha = "hover", 1`, `fillName, alpha = "selected", 1`],
-  'skin-nav-pressed': ['Skin.lua', `fillName, alpha = "pressed", 1`, `fillName, alpha = "hover", 1`],
-  'skin-nav-bar-width': ['Skin.lua', `row.bar:SetWidth(2)`, `row.bar:SetWidth(4)`],
-  // Rounded corners (owner request 2026-11-02)
-  'skin-round-mid-top': ['Skin.lua', `{ "TOPLEFT", 0, -r }, { "BOTTOMRIGHT", 0, r })`, `{ "TOPLEFT", 0, -r + 1 }, { "BOTTOMRIGHT", 0, r })`],
-  'skin-round-top-height': ['Skin.lua', `{ "TOPRIGHT", -r, 0 }, nil, r),`, `{ "TOPRIGHT", -r, 0 }, nil, r + 1),`],
-  'skin-round-bottom-height': ['Skin.lua', `{ "BOTTOMRIGHT", -r, 0 }, nil, r),`, `{ "BOTTOMRIGHT", -r, 0 }, nil, 1),`],
-  'skin-round-top-inset': ['Skin.lua', `{ "TOPLEFT", r, 0 }, { "TOPRIGHT", -r, 0 }, nil, r),`, `{ "TOPLEFT", 0, 0 }, { "TOPRIGHT", -r, 0 }, nil, r),`],
-  'skin-round-edge-top-inset': ['Skin.lua', `{ "TOPLEFT", r, 0 }, { "TOPRIGHT", -r, 0 }, nil, 1),`, `{ "TOPLEFT", 0, 0 }, { "TOPRIGHT", -r, 0 }, nil, 1),`],
-  'skin-round-edge-bottom-thick': ['Skin.lua', `{ "BOTTOMRIGHT", -r, 0 }, nil, 1),`, `{ "BOTTOMRIGHT", -r, 0 }, nil, 2),`],
-  'skin-round-edge-left-thick': ['Skin.lua', `{ "BOTTOMLEFT", 0, r }, 1, nil),`, `{ "BOTTOMLEFT", 0, r }, 2, nil),`],
-  'skin-round-edge-right-inset': ['Skin.lua', `{ "TOPRIGHT", 0, -r }, { "BOTTOMRIGHT", 0, r }, 1, nil),`, `{ "TOPRIGHT", 0, 0 }, { "BOTTOMRIGHT", 0, r }, 1, nil),`],
-  'skin-round-corner-size': ['Skin.lua', `tex:SetSize(radius, radius)`, `tex:SetSize(radius, radius + 1)`],
-  'skin-round-corner-anchor': ['Skin.lua', `tex:SetPoint(which, frame, which, 0, 0)`, `tex:SetPoint("TOPLEFT", frame, which, 0, 0)`],
-  'skin-round-flip-topleft': ['Skin.lua', `TOPLEFT = { 0, 1, 0, 1 }`, `TOPLEFT = { 1, 0, 0, 1 }`],
-  'skin-round-flip-topright': ['Skin.lua', `TOPRIGHT = { 1, 0, 0, 1 }`, `TOPRIGHT = { 0, 1, 0, 1 }`],
-  'skin-round-flip-bottomleft': ['Skin.lua', `BOTTOMLEFT = { 0, 1, 1, 0 }`, `BOTTOMLEFT = { 0, 1, 0, 1 }`],
-  'skin-round-flip-bottomright': ['Skin.lua', `BOTTOMRIGHT = { 1, 0, 1, 0 }`, `BOTTOMRIGHT = { 1, 0, 0, 1 }`],
-  'skin-round-no-picture': ['Skin.lua', `    tex:SetTexture(file)`, `    local _ = file`],
-  'skin-round-file-fill': ['Skin.lua', `MEDIA .. "fill" .. r .. ".tga"`, `MEDIA .. "ring" .. r .. ".tga"`],
-  'skin-round-file-ring': ['Skin.lua', `MEDIA .. "ring" .. r .. ".tga"`, `MEDIA .. "fill" .. r .. ".tga"`],
-  'skin-round-media-folder': ['Skin.lua', `.. "/Media/"`, `.. "/Textures/"`],
-  'skin-round-fill-layer': ['Skin.lua', `cornerPicture(frame, "BACKGROUND", which`, `cornerPicture(frame, "BORDER", which`],
-  'skin-round-edge-layer': ['Skin.lua', `cornerPicture(frame, "BORDER", which`, `cornerPicture(frame, "BACKGROUND", which`],
-  'skin-round-untinted': ['Skin.lua', `        for _, tex in ipairs(pictures) do tex:SetVertexColor(r, g, b, a) end`, `        local _ = pictures`],
-  'skin-round-strips-unpainted': ['Skin.lua', `        for _, tex in ipairs(strips) do tex:SetColorTexture(r, g, b, a) end`, `        local _ = strips`],
-  'skin-round-colour-forgotten': ['Skin.lua', `        self._color = { r, g, b, a }`, `        self._color = nil`],
-  'skin-round-edge-initial': ['Skin.lua', `box.edge:SetColorTexture(skin.color(edgeName))`, `box.edge:SetColorTexture(skin.color("fill"))`],
-  'skin-round-edge-always': ['Skin.lua', `    if edgeName then`, `    if true then`],
-  'skin-round-window-radius': ['Skin.lua', `skin.box(f, skin.RADIUS.window, "fill", "border")`, `skin.box(f, skin.RADIUS.control, "fill", "border")`],
-  'skin-round-button-radius': ['Skin.lua', `skin.box(b, skin.RADIUS.control, "fill", "control")`, `skin.box(b, skin.RADIUS.window, "fill", "control")`],
-  'skin-round-check-radius': ['Skin.lua', `skin.box(box, skin.RADIUS.control, "fill", "control")`, `skin.box(box, skin.RADIUS.window, "fill", "control")`],
-  'skin-round-nav-radius': ['Skin.lua', `skin.box(row, skin.RADIUS.control, "fill").fill`, `skin.box(row, skin.RADIUS.window, "fill").fill`],
-  'skin-round-bar-inset': ['Skin.lua', `local BAR_INSET = skin.RADIUS.control + 1`, `local BAR_INSET = 0`],
-  'skin-round-bar-top': ['Skin.lua', `row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -BAR_INSET)`, `row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)`],
-  'skin-round-bar-bottom': ['Skin.lua', `row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, BAR_INSET)`, `row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)`],
-  'skin-round-edges-unlinked': ['Skin.lua', `b.bg, b.edges = box.fill, { box.edge }`, `b.bg, b.edges = box.fill, {}`],
-  'skin-round-check-leave': ['Skin.lua', `tex:SetColorTexture(skin.color("control")) end end)`, `tex:SetColorTexture(skin.color("border")) end end)`],
-  'skin-nav-select-unpainted': ['Skin.lua', `        self.skinState.selected = on and true or false
-        paintRow(self)`, `        self.skinState.selected = on and true or false`],
-
+  'skin-set-colour': ['Skin.lua', `Theme.Recolor(fs, PALETTE[name][1])`, `Theme.Recolor(fs, "text")`],
+  'skin-rocker-colour': ['Skin.lua', `self.right:SetSelected(side == "right", colorName)`, `self.right:SetSelected(side == "right")`],
+  'skin-rocker-halves-enabled': ['Skin.lua', `        self.right:SetEnabled(on)
+`, ``],
+  'skin-scroll-step': ['Skin.lua', `local SCROLL_STEP = 40`, `local SCROLL_STEP = 20`],
+  'skin-scroll-bar-always': ['Skin.lua', `    bar:SetHideIfUnscrollable(true)
+`, ``],
+  'skin-tooltip-locked': ['Skin.lua', `if not GameTooltip or GameTooltip:IsForbidden() then return nil end`, `if not GameTooltip then return nil end`],
+  'skin-tooltip-locked-hide': ['Skin.lua', `if GameTooltip and not GameTooltip:IsForbidden() then`, `if GameTooltip then`],
+  'skin-button-unthemed': ['Skin.lua', `    Theme.Add("button", b)
+`, ``],
+  'skin-check-unthemed': ['Skin.lua', `    Theme.Add("checkbox", box)
+`, ``],
+  'skin-scroll-unthemed': ['Skin.lua', `    Theme.Add("scrollbar", bar)
+`, ``],
+  'skin-inset-unthemed': ['Skin.lua', `    Theme.Add("inset", f.Inset)
+`, ``],
+  'skin-paint-forgotten': ['Skin.lua', `    for object, p in pairs(painted) do repaint(object, p) end`, `    local _ = painted`],
+  'th-accent-value': ['Theme.lua', `accent = { 0xdd / 255, 0xc0 / 255, 0x7a / 255 }`, `accent = { 0xdd / 255, 0xc0 / 255, 0x7c / 255 }`],
+  'th-queue-dropped': ['Theme.lua', `  for _, w in ipairs(waiting) do dress(w[1], w[2]) end`, `  local _ = waiting`],
+  'th-no-refresh': ['Theme.lua', `if skin.OnLooksChanged then skin.OnLooksChanged(refresh) end`, `local _ = refresh`],
+  'th-unguarded': ['Theme.lua', `      if type(elvSkins[name]) == "function" then return guarded(elvSkins[name], elvSkins, object) end`, `      if type(elvSkins[name]) == "function" then return elvSkins[name](elvSkins, object) end`],
+  'th-own-ignored': ['Theme.lua', `  if choice ~= "own" then`, `  if true then`],
+  'tm-choice-not-stored': ['Settings.lua', `if look then look.theme = look.theme == "own" and "auto" or "own" end`, `local _ = look`],
+  'tm-box-always-ticked': ['Settings.lua', `checked = ctx.ownLook ~= true }`, `checked = true }`],
+  'tm-box-stays': ['Settings.lua', `        p.matchBox:Hide()
+        hideText(p.matchText)`, `        hideText(p.matchText)`],
+  'tm-choice-unread': ['UI.lua', `ns.Theme.Start(st and st.theme or "auto")`, `ns.Theme.Start("auto")`],
   // The hub window: the shell and the settings pages
   'hub-window-size': ['Settings.lua', `local WIDTH, HEIGHT = 860, 560`, `local WIDTH, HEIGHT = 860, 540`],
   'hub-nav-click-missing': ['Settings.lua', `        item:SetScript("OnClick", clicked)`, `        local _ = clicked`],
@@ -1504,7 +1495,7 @@ end`],
   'saveas-caption-y': ['Settings.lua', `p.saveCaption:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", SAVE_X, captionY)`, `p.saveCaption:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", SAVE_X, 12)`],
   'saveas-caption-covers': ['Settings.lua', `local captionY = 12 + #TABS * (SAVE_H + SAVE_GAP)`, `local captionY = 12 + (#TABS - 1) * (SAVE_H + SAVE_GAP)`],
   'hub-level-key': ['Settings.lua', `button.key = "level:" .. row.cvar .. ":" .. level.value`, `button.key = "level:" .. row.cvar .. ":0"`],
-  'hub-cost-now-colour': ['Settings.lua', `level.cost == "now" and "accentLight" or "dim"`, `"dim"`],
+  'hub-cost-now-colour': ['Settings.lua', `level.cost == "now" and "accent" or "dim"`, `"dim"`],
   'hub-two-columns-only': ['Settings.lua', `view.page == "size" and 1 or settings.columnsFor(#rows)`, `view.page == "size" and 1 or 2`],
   'hub-columns-high': ['Settings.lua', `return count > 6 and 3 or 2`, `return count > 8 and 3 or 2`],
   'hub-columns-low': ['Settings.lua', `return count > 6 and 3 or 2`, `return count > 5 and 3 or 2`],
@@ -1833,18 +1824,6 @@ end
   'ed-frame-edit-size': ['Settings.lua', `local EDIT_W, EDIT_H = 112, 24`, `local EDIT_W, EDIT_H = 120, 24`],
   'ed-frame-card-dot': ['Settings.lua', `card.dot:SetColorName(profile.color)`, `card.dot:SetColorName("dim")`],
   'ed-summary-bottom': ['Settings.lua', `local SUMMARY_BOTTOM = 12`, `local SUMMARY_BOTTOM = 20`],
-  'ed-skin-colour-everyday': ['Skin.lua', `profileEveryday = "5dcaa5"`, `profileEveryday = "5dcaa6"`],
-  'ed-skin-colour-crowded': ['Skin.lua', `profileCrowded = "ef9f27"`, `profileCrowded = "ef9f28"`],
-  'ed-skin-dot-size': ['Skin.lua', `dot:SetSize(8, 8)`, `dot:SetSize(10, 10)`],
-  'ed-skin-dot-recolour': ['Skin.lua', `function dot:SetColorName(name) self.box.fill:SetColorTexture(skin.color(name)) end`, `function dot:SetColorName(name) end`],
-  // The fix pass after the fresh review of the redesign: a read-only page still shows what the game has
-  'ed-skin-disabled-selected-lost': ['Skin.lua', `if state.selected then fill, text = "selected", "dim" end`, `if false then fill, text = "selected", "dim" end`],
-  'ed-skin-disabled-selected-bright': ['Skin.lua', `fill, text = "selected", "dim"`, `fill, text = "selected", "bright"`],
-  'ed-skin-check-dim-mark-missing': ['Skin.lua', `    box:SetDisabledCheckedTexture(newMark("dim"))`, `    local _ = newMark`],
-  'ed-skin-check-dim-mark-accent': ['Skin.lua', `newMark("dim")`, `newMark("accent")`],
-  'ed-skin-check-hover-disabled': ['Skin.lua', `        if self:IsEnabled() then for _, tex`, `        if true then for _, tex`],
-  'skin-check-mark': ['Skin.lua', `box:SetCheckedTexture(newMark("accent"))`, `box:SetCheckedTexture(newMark("text"))`],
-  'skin-round-check-hover': ['Skin.lua', `do tex:SetColorTexture(skin.color("border")) end end`, `do tex:SetColorTexture(skin.color("text")) end end`],
   // The table run on the redesign: heldValues reads only the game now (its saved-values branch could no longer be reached)
   'live-held-none': ['Settings.lua', `        local value = GetCVar(entry.cvar)
         if value ~= nil then values[entry.cvar] = value end`, `        local _ = entry`],
@@ -1852,11 +1831,6 @@ end
   'ui-icon-gear': ['UI.lua', `icon:SetTexture("Interface/AddOns/" .. addonName .. "/Media/icon.tga")`, `icon:SetTexture("Interface/Icons/INV_Misc_Gear_01")`],
   'ui-icon-size': ['UI.lua', `    icon:SetSize(20, 20)`, `    icon:SetSize(24, 24)`],
   'ui-icon-layer': ['UI.lua', `local icon = button:CreateTexture(nil, "ARTWORK")`, `local icon = button:CreateTexture(nil, "OVERLAY")`],
-  // The gauge icon in the title bar (owner request 2026-11-03)
-  'skin-title-icon-picture': ['Skin.lua', `    f.icon:SetTexture(MEDIA .. "icon.tga")`, `    f.icon:SetTexture(MEDIA .. "fill4.tga")`],
-  'skin-title-icon-size': ['Skin.lua', `    f.icon:SetSize(20, 20)`, `    f.icon:SetSize(24, 24)`],
-  'skin-title-icon-place': ['Skin.lua', `f.icon:SetPoint("LEFT", header, "LEFT", 12, 0)`, `f.icon:SetPoint("LEFT", header, "LEFT", 14, 0)`],
-  'skin-title-not-after-icon': ['Skin.lua', `f.titleText:SetPoint("LEFT", f.icon, "RIGHT", 8, 0)`, `f.titleText:SetPoint("LEFT", header, "LEFT", 14, 0)`],
   // Picks on the graph (spec 2026-11-03-tests-and-results-in-my-settings-design.md M5): recommend.withPicks and chartModel's marks
   'pk-original-changed': ['Recommend.lua', `    local view = {}
     for k, v in pairs(result) do view[k] = v end`, `    local view = result`],
@@ -1894,13 +1868,12 @@ end
   'graph-draw-recommended-uncoloured': ['Graph.lua', `mark(dots, "recommended", item.x, item.y, COLORS.recommended)`, `mark(dots, "recommended", item.x, item.y, COLORS.point)`],
   'graph-draw-label-all-levels': ['Graph.lua', `if k == 1 or k == #points or p.current or p.recommended or p.picked then`, `if true then`],
   'graph-draw-label-last-missing': ['Graph.lua', `if k == 1 or k == #points or p.current or p.recommended or p.picked then`, `if k == 1 or p.current or p.recommended or p.picked then`],
-  'gr-palette-line': ['Graph.lua', `line = paletteColor("accentDim")`, `line = paletteColor("accent")`],
-  'gr-palette-recommended': ['Graph.lua', `recommended = paletteColor("accent")`, `recommended = paletteColor("warning")`],
-  'gr-palette-picked': ['Graph.lua', `picked = paletteColor("profileEveryday")`, `picked = paletteColor("profileCrowded")`],
-  'gr-accent-dim-value': ['Skin.lua', `accentDim = "6f72c8"`, `accentDim = "6f72c9"`],
+  'gr-palette-line': ['Graph.lua', `line = "accentDim"`, `line = "accent"`],
+  'gr-palette-recommended': ['Graph.lua', `recommended = "accent"`, `recommended = "warning"`],
+  'gr-palette-picked': ['Graph.lua', `picked = "profileEveryday"`, `picked = "profileCrowded"`],
   'gr-ring-size': ['Graph.lua', `local POINT, HIT, RING = 8, graph.HIT, 16`, `local POINT, HIT, RING = 8, graph.HIT, 14`],
-  'gr-ring-square': ['Graph.lua', `return newMark(parent, RING, ns.skin.RADIUS.window)`, `return newMark(parent, RING, ns.skin.RADIUS.control)`],
-  'gr-ring-filled': ['Graph.lua', `m.box.fill:SetColorTexture(f[1], f[2], f[3], fillColor and f[4] or 0)`, `m.box.fill:SetColorTexture(f[1], f[2], f[3], 1)`],
+  'gr-ring-square': ['Graph.lua', `f.disc = ns.skin.disc(f, size / 2)`, `f.disc = ns.skin.disc(f, 4)`],
+  'gr-ring-filled': ['Graph.lua', `ns.skin.paint(m.disc.fill, fillColor or "clear")`, `ns.skin.paint(m.disc.fill, fillColor or "dim")`],
   'gr-picked-not-drawn': ['Graph.lua', `                if p.picked then
                     mark(dots, "picked"`, `                if false then
                     mark(dots, "picked"`],
@@ -2050,9 +2023,6 @@ end
     return true`],
   'rp-picks-not-applied': ['Results.lua', `    current.view = ns.recommend.withPicks(current.result, current.picks)`, `    current.view = ns.recommend.withPicks(current.result, {})`],
   // The fix pass after the fresh review of the pages; the first nine re-anchor rows on lines the fixes changed
-  'skin-state-disabled': ['Skin.lua', `    if not b:IsEnabled() then
-        text = "textDisabled"`, `    if not b:IsEnabled() then
-        text = "text"`],
   'ui-refresh-off': ['Settings.lua', `            if ns.guide.refresh then guarded(ns.guide.refresh) end`, `            local _ = ns.guide`],
   'ui-refresh-every-frame': ['Settings.lua', `        if sinceRefresh < REFRESH then return end
         sinceRefresh = 0
@@ -2067,17 +2037,12 @@ end
   'results-text-raw': ['Results.lua', `        row.label:SetText(item.name)
         local profileColor`, `        row.label:SetText(item.cvar)
         local profileColor`],
-  'results-w2-list-unmeasured-white': ['Results.lua', `(item.graph and "bright" or "dim")`, `"bright"`],
-  'rp-pick-row-colour': ['Results.lua', `item.picked and profileColor or (item.graph and "bright" or "dim")`, `(item.graph and "bright" or "dim")`],
+  'results-w2-list-unmeasured-white': ['Results.lua', `(item.graph and "text" or "dim")`, `"text"`],
+  'rp-pick-row-colour': ['Results.lua', `item.picked and profileColor or (item.graph and "text" or "dim")`, `(item.graph and "text" or "dim")`],
   'fx-save-picked-missing': ['Results.lua', `        if s.picked then values[s.cvar] = s.chosen end`, `        local _ = s`],
   'fx-reset-keeps-saved': ['Results.lua', `        current.picks = {}
         current.saved, current.notice = nil, nil`, `        current.picks = {}`],
   'fx-row-wraps': ['Results.lua', `    row.label:SetWordWrap(false)`, `    local _ = row`],
-  'fx-row-disabled-look': ['Skin.lua', `    if row.IsEnabled and not row:IsEnabled() then`, `    if false then`],
-  'fx-row-enable-repaint': ['Skin.lua', `        setEnabled(self, on)
-        paintRow(self)
-    end`, `        setEnabled(self, on)
-    end`],
   'fx-running-full-redraw': ['Settings.lua', `        if ns.guide and ns.guide.running and ns.guide.running() then
             if ns.guide.refresh then guarded(ns.guide.refresh) end
             return
@@ -2135,12 +2100,6 @@ end
   'rk-other-text': ['Settings.lua', `p.rockerOther.label:SetText(rocker.other.text)`, `p.rockerOther.label:SetText("Original")`],
   'rk-other-dot': ['Settings.lua', `p.rockerOther.dot:SetColorName(rocker.enabled and rocker.other.color or "textDisabled")`, `p.rockerOther.dot:SetColorName("dim")`],
   'rk-size': ['Settings.lua', `local ROCKER_W, ROCKER_H = 160, 22`, `local ROCKER_W, ROCKER_H = 150, 22`],
-  'sk-rocker-lit-colour': ['Skin.lua', `fill, text = rocker.litColor or "accent", "fill"`, `fill, text = "accent", "fill"`],
-  'sk-rocker-lit-text': ['Skin.lua', `fill, text = rocker.litColor or "accent", "fill"`, `fill, text = rocker.litColor or "accent", "bright"`],
-  'sk-rocker-disabled-text': ['Skin.lua', `            if not rocker.enabled then text = "textDisabled" end`, ``],
-  'sk-rocker-halves-enabled': ['Skin.lua', `        self.left:SetEnabled(self.enabled)`, ``],
-  'sk-rocker-half-width': ['Skin.lua', `        b:SetSize(width / 2, height)`, `        b:SetSize(width, height)`],
-  'sk-rocker-no-hover': ['Skin.lua', `            elseif rocker.enabled and b.hover then`, `            elseif false then`],
   // The game-menu settings measured since 0.11, and 256 grass (spec 2026-11-03-advanced-page-title-switch-and-menu-design.md A1)
   't2-refused-not-remembered': ['Bench.lua', `                    if isRaw(setting.cvar) then rememberRefused(setting.cvar, value) end`, ``],
   't2-refused-not-filtered': ['Bench.lua', `        if not refused then return fixed end`, `        do return fixed end`],
@@ -2192,7 +2151,7 @@ end
   'adv-off-keeps-page': ['Settings.lua', `            if ADVANCED_PAGE[state.page] then state.page = "home" end`, ``],
   'adv-switch-not-lit': ['Settings.lua', `    p.advanced:SetSelected(view.advancedSwitch.on)`, `    p.advanced:SetSelected(false)`],
   'adv-tag-missing': ['Settings.lua', `tag = entry.risky and "risky" or nil, levels = {} }`, `tag = nil, levels = {} }`],
-  'adv-tag-colour': ['Settings.lua', `            worth:SetTextColor(skin.color(row.tag and "warning" or "dim"))`, `            worth:SetTextColor(skin.color("dim"))`],
+  'adv-tag-colour': ['Settings.lua', `skin.setColor(worth, row.tag and "warning" or "dim")`, `skin.setColor(worth, "dim")`],
   'adv-warning-missing': ['Settings.lua', `        placeText(p.advWarning, view.advanced.warning)`, `        hideText(p.advWarning)`],
   'adv-risky-everywhere': ['Settings.lua', `        if view.advanced.risky[view.page] then placeText(p.advRisky, view.advanced.riskyNote) else hideText(p.advRisky) end`, `        placeText(p.advRisky, view.advanced.riskyNote)`],
   'adv-readonly-off': ['Settings.lua', `    if (onSettings or onAdvanced) and view.readOnly then`, `    if onSettings and view.readOnly then`],
@@ -2252,16 +2211,7 @@ end
   'cl-own-words-always': ['Settings.lua', `            if entry.risky and own ~= nil and sameValue(now, own) then where`, `            if true then where`],
   'cl-own-words-never': ['Settings.lua', `            if entry.risky and own ~= nil and sameValue(now, own) then where`, `            if false then where`],
   'cl-now-not-read': ['Settings.lua', `            local now = GetCVar(pickedCvar) or held`, `            local now = held`],
-  'scroll-step-20': ['Skin.lua', `local SCROLL_STEP = 40`, `local SCROLL_STEP = 20`],
-  'scroll-no-clamp-top': ['Skin.lua', `        value = math.max(0, math.min(top, value))`, `        value = math.max(0, value)`],
-  'scroll-no-clamp-zero': ['Skin.lua', `        value = math.max(0, math.min(top, value))`, `        value = math.min(top, value)`],
-  'scroll-bar-always': ['Skin.lua', `        if top > 0 then bar:Show() else bar:Hide() end`, `        bar:Show()`],
-  'scroll-range-ignored': ['Skin.lua', `        top = math.max(0, tonumber(yrange) or tonumber(self:GetVerticalScrollRange()) or 0)`, `        top = 0`],
-  'scroll-no-reclamp': ['Skin.lua', `        moveTo(tonumber(bar:GetValue()) or 0)`, `        local _ = 0`],
-  'scroll-wheel-reversed': ['Skin.lua', `- delta * SCROLL_STEP`, `+ delta * SCROLL_STEP`],
-  'scroll-thumb-colour': ['Skin.lua', `    bar.thumb:SetColorTexture(skin.color("accent"))`, `    bar.thumb:SetColorTexture(skin.color("border"))`],
-  'scroll-track-colour': ['Skin.lua', `    bar.track:SetColorTexture(skin.color("control"))`, `    bar.track:SetColorTexture(skin.color("border"))`],
-  'report-not-from-top': ['UI.lua', `    reportScroll.moveTo(0)`, `    local _ = reportScroll`],
+  'report-not-from-top': ['UI.lua', `    reportScroll:SetVerticalScroll(0)`, `    local _ = reportScroll`],
   'report-old-title': ['UI.lua', `REPORT_HEIGHT, "Test report")`, `REPORT_HEIGHT, "ForeverSettings report")`],
   'report-box-outside-scroll': ['UI.lua', `    local box = CreateFrame("EditBox", nil, scroll)`, `    local box = CreateFrame("EditBox", nil, f.page)`],
   'adv-weather-medium': ['Advanced.lua', `["2"] = "Mid"`, `["2"] = "Medium"`],
@@ -2345,7 +2295,7 @@ function main() {
     require(path.join(path.resolve(pkgDir), 'node_modules', 'fengari'));
 
   const read = (file) => (fs.existsSync(path.join(srcDir, file)) ? fs.readFileSync(path.join(srcDir, file), 'utf8') : '');
-  const sources = { 'ForeverSettings.lua': read('ForeverSettings.lua'), 'Bench.lua': read('Bench.lua'), 'Profiles.lua': read('Profiles.lua'), 'UI.lua': read('UI.lua'), 'Guide.lua': read('Guide.lua'), 'Recommend.lua': read('Recommend.lua'), 'Results.lua': read('Results.lua'), 'Names.lua': read('Names.lua'), 'Settings.lua': read('Settings.lua'), 'Graph.lua': read('Graph.lua'), 'Skin.lua': read('Skin.lua'), 'Advanced.lua': read('Advanced.lua') };
+  const sources = { 'ForeverSettings.lua': read('ForeverSettings.lua'), 'Bench.lua': read('Bench.lua'), 'Profiles.lua': read('Profiles.lua'), 'UI.lua': read('UI.lua'), 'Guide.lua': read('Guide.lua'), 'Recommend.lua': read('Recommend.lua'), 'Results.lua': read('Results.lua'), 'Names.lua': read('Names.lua'), 'Settings.lua': read('Settings.lua'), 'Graph.lua': read('Graph.lua'), 'Theme.lua': read('Theme.lua'), 'Skin.lua': read('Skin.lua'), 'Advanced.lua': read('Advanced.lua') };
   if (!sources['ForeverSettings.lua']) throw new Error('ForeverSettings.lua not found in ' + srcDir);
 
   if (mutation) {
@@ -2373,6 +2323,7 @@ function main() {
   setGlobal('RECOMMEND_SRC', sources['Recommend.lua']);
   setGlobal('RESULTS_SRC', sources['Results.lua']);
   setGlobal('NAMES_SRC', sources['Names.lua']);
+  setGlobal('THEME_SRC', sources['Theme.lua']);
   setGlobal('SKIN_SRC', sources['Skin.lua']);
   setGlobal('SETTINGS_SRC', sources['Settings.lua']);
   setGlobal('GRAPH_SRC', sources['Graph.lua']);

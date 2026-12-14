@@ -2,10 +2,11 @@
 ## Title: ForeverSettings
 ## Notes: Finds good graphics settings for your PC and keeps them. An addon for WoW Forever.
 ## IconTexture: Interface/AddOns/ForeverSettings/Media/icon.tga
-## Version: 0.11.2
+## Version: 0.12.0
 ## X-Wago-ID: BKpEVPGE
 ## X-Curse-Project-ID: 1808021
 ## SavedVariables: ForeverSettingsDB
+## OptionalDeps: EllesmereUI, ElvUI
 
 ForeverSettings.lua
 Names.lua
@@ -14,6 +15,7 @@ Bench.lua
 Profiles.lua
 Recommend.lua
 UI.lua
+Theme.lua
 Skin.lua
 Settings.lua
 Graph.lua

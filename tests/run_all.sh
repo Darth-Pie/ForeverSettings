@@ -77,11 +77,17 @@ skinLine=$(grep -n '^Skin\.lua$' "$toc" | cut -d: -f1)
 if [ -z "$skinLine" ] || [ -z "$third" ] || [ -z "$settings" ] || [ "$third" -ge "$skinLine" ] || [ "$skinLine" -ge "$settings" ]; then
   tocfail "Skin.lua must be listed after UI.lua and before Settings.lua"
 fi
+themeLine=$(grep -n '^Theme\.lua$' "$toc" | cut -d: -f1)
+if [ -z "$themeLine" ] || [ -z "$skinLine" ] || [ "$themeLine" -ge "$skinLine" ]; then
+  tocfail "Theme.lua must be listed before Skin.lua"
+fi
+# EllesmereUI and ElvUI load first when they are there, so Theme.lua finds them.
+grep -q '^## OptionalDeps: EllesmereUI, ElvUI$' "$toc" || tocfail "the OptionalDeps line is missing"
 graphLine=$(grep -n '^Graph\.lua$' "$toc" | cut -d: -f1)
 if [ -z "$graphLine" ] || [ -z "$settings" ] || [ -z "$guide" ] || [ "$settings" -ge "$graphLine" ] || [ "$graphLine" -ge "$guide" ]; then
   tocfail "Graph.lua must be listed after Settings.lua and before Guide.lua"
 fi
-for f in ForeverSettings.toc ForeverSettings.lua Names.lua Advanced.lua Bench.lua Profiles.lua Recommend.lua UI.lua Skin.lua Settings.lua Graph.lua Guide.lua Results.lua; do
+for f in ForeverSettings.toc ForeverSettings.lua Names.lua Advanced.lua Bench.lua Profiles.lua Recommend.lua UI.lua Theme.lua Skin.lua Settings.lua Graph.lua Guide.lua Results.lua; do
   [ "$(head -c 3 "$SRC/$f" | od -An -tx1 | tr -d ' ')" != "efbbbf" ] || tocfail "$f has a byte order mark"
   [ "$(tr -cd '\r' < "$SRC/$f" | wc -c)" -eq 0 ] || tocfail "$f has carriage returns"
 done
@@ -100,7 +106,7 @@ else
   tocfail "Bindings.xml is missing"
 fi
 if grep -q '^Bindings\.xml$' "$toc"; then tocfail "Bindings.xml must not be listed in the TOC (the game loads it by itself)"; fi
-# The corner pictures of the rounded boxes: the four files Skin.lua names must be there and be what it expects.
+# The corner pictures of the round marks: the four files Skin.lua names must be there and be what it expects.
 node "$T/check_media.js" "$SRC/Media" || { echo "TOC FAIL: the corner pictures in Media are missing or wrong"; status=1; }
 echo "== TOC and file format: $([ "$status" -eq 0 ] && echo OK || echo FAIL)"
 echo "== all suites: $([ "$status" -eq 0 ] && echo PASS || echo FAIL)"
